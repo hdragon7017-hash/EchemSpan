@@ -1,0 +1,36 @@
+{
+  "name": "Thesis Tafel",
+  "reference": {
+    "project": "Taffel.opju",
+    "graph": "Cu",
+    "matching_publication_graphs": ["In-RT", "In-75"],
+    "fit_width_source": "Visible Line and Line1 objects in those reference graphs",
+    "leader_width_source": "Adopted from the 1.5 pt measured curve for the new auxiliary leader"
+  },
+  "font_family": "Times New Roman",
+  "text": {
+    "axis_title": {"size_pt": 35, "bold": true},
+    "tick_label": {"size_pt": 25, "bold": true},
+    "legend_and_annotation": {"size_pt": 25, "bold": true}
+  },
+  "axis": {
+    "frame_width_pt": 3,
+    "tick_length_pt": 8,
+    "minor_ticks_per_major_interval": 1
+  },
+  "line_width_pt": {
+    "measured_curve": 1.5,
+    "fit_and_extrapolation": 3,
+    "intersection_leader": 1.5
+  },
+  "fit_observations": {"color": "#8B969F", "marker_size_pt": 5.5, "symbol_every": 5},
+  "layout": {
+    "fit_tick_gutter_percent_of_page": 2.6,
+    "origin_y_title_offset_percent_of_reference_plot_width": 8.6,
+    "plot_frame_percent_of_page": {"left": 17.89, "top": 11.60, "width": 68.19, "height": 71.79},
+    "axis_title_center_fraction_from_lower_left_of_plot": {
+      "x_title": [0.5, -0.13129598],
+      "y_title": [-0.12745098, 0.5]
+    }
+  }
+}

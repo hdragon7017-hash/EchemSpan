@@ -3,7 +3,8 @@ __pycache__/
 .venv/
 .build-venv/
 build/
-dist/
+dist/*
+!dist/EchemSpan.exe
 .pytest_cache/
 /validation/*.png
 /validation/*.xlsx
@@ -14,3 +15,4 @@ dist/
 /validation/selftest.stdout
 /validation/selftest.stderr
 /validation/self-test-error.txt
+/validation/local/

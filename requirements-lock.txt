@@ -20,3 +20,11 @@ python-dateutil==2.9.0.post0
 pywin32-ctypes==0.2.3
 setuptools==84.0.0
 six==1.17.0
+
+originpro==1.1.15
+OriginExt==1.2.6
+
+NewareNDA==2026.6.11
+pandas==3.1.2
+xmltodict==1.0.5
+tzdata==2026.6

@@ -4,7 +4,13 @@ from pathlib import Path
 import PyQt6
 
 project_root = Path(SPECPATH)
-datas = [(str(project_root / "samples"), "samples")]
+app_icon = project_root / "design" / "EchemSpan.ico"
+datas = [(str(project_root / "samples"), "samples"),
+         (str(app_icon), "design"),
+         (str(project_root / "templates" / "TafelOrigin.opju"), "templates"),
+         (str(project_root / "templates" / "ThesisTafelStyle.json"), "templates"),
+         (str(project_root / "templates" / "AurbachCE.otpu"), "templates"),
+         (str(project_root / "templates" / "LongCycleCE.otpu"), "templates")]
 qt_bin = Path(PyQt6.__file__).resolve().parent / "Qt6" / "bin"
 qt_runtime_names = (
     "MSVCP140.dll",
@@ -28,6 +34,12 @@ a = Analysis(
     hiddenimports=[
         "matplotlib.backends.backend_pdf",
         "matplotlib.backends.backend_svg",
+        "tafel_origin_export",
+        "aurbach_gui",
+        "aurbach_ce",
+        "NewareNDA",
+        "originpro",
+        "OriginExt",
     ],
     hookspath=[],
     hooksconfig={},
@@ -73,10 +85,12 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="TafelAnalyzer",
+    name="EchemSpan",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
     console=False,
+    icon=str(app_icon),
+    version=str(project_root / "WindowsVersionInfo.txt"),
 )

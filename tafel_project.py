@@ -8,6 +8,8 @@ atomic writes.
 """
 from __future__ import annotations
 
+from i18n import tr
+
 import json
 import math
 import os
@@ -41,17 +43,17 @@ def normalise_project_path(path: str | Path) -> Path:
 def _validate_json_value(value: Any, *, depth: int = 0, count: list[int] | None = None) -> None:
     """Reject non-JSON, non-finite, or deliberately pathological documents."""
     if depth > _MAX_DEPTH:
-        raise ProjectError("项目文件层级过深，已拒绝读取。")
+        raise ProjectError(tr('项目文件层级过深，已拒绝读取。', 'The project file nesting is too deep.'))
     if count is None:
         count = [0]
     count[0] += 1
     if count[0] > _MAX_DOCUMENT_NODES:
-        raise ProjectError("项目文件过大，已拒绝读取。")
+        raise ProjectError(tr('项目文件过大，已拒绝读取。', 'The project file is too large.'))
     if value is None or isinstance(value, (str, bool, int)):
         return
     if isinstance(value, float):
         if not math.isfinite(value):
-            raise ProjectError("项目文件包含非有限数值。")
+            raise ProjectError(tr('项目文件包含非有限数值。', 'The project file contains a non-finite value.'))
         return
     if isinstance(value, list):
         for child in value:
@@ -60,10 +62,10 @@ def _validate_json_value(value: Any, *, depth: int = 0, count: list[int] | None 
     if isinstance(value, dict):
         for key, child in value.items():
             if not isinstance(key, str):
-                raise ProjectError("项目文件包含非字符串字段名。")
+                raise ProjectError(tr('项目文件包含非字符串字段名。', 'The project file contains a non-string field name.'))
             _validate_json_value(child, depth=depth + 1, count=count)
         return
-    raise ProjectError("项目文件包含不支持的数据类型。")
+    raise ProjectError(tr('项目文件包含不支持的数据类型。', 'The project file contains an unsupported data type.'))
 
 
 def validate_project_document(document: object) -> dict[str, Any]:
@@ -75,19 +77,19 @@ def validate_project_document(document: object) -> dict[str, Any]:
     replaces an active session.
     """
     if not isinstance(document, dict):
-        raise ProjectError("项目根节点必须是 JSON 对象。")
+        raise ProjectError(tr('项目根节点必须是 JSON 对象。', 'The project root must be a JSON object.'))
     _validate_json_value(document)
     if document.get("format") != PROJECT_FORMAT:
-        raise ProjectError("这不是 Tafel 分析器项目文件。")
+        raise ProjectError(tr('这不是 EchemSpan 项目文件。', 'This is not an EchemSpan project file.'))
     if document.get("version") != PROJECT_VERSION:
-        raise ProjectError(f"不支持的项目文件版本：{document.get('version')!r}。")
+        raise ProjectError(tr("不支持的项目文件版本：{version!r}。", "Unsupported project file version: {version!r}.").format(version=document.get("version")))
     active_view = document.get("active_view")
     if not isinstance(active_view, str) or active_view not in {"single", "batch"}:
-        raise ProjectError("项目文件缺少有效的工作区标识。")
+        raise ProjectError(tr('项目文件缺少有效的工作区标识。', 'The project file lacks a valid workspace identifier.'))
     for key in ("single", "batch"):
         value = document.get(key)
         if value is not None and not isinstance(value, dict):
-            raise ProjectError(f"项目字段“{key}”格式无效。")
+            raise ProjectError(tr("项目字段“{key}”格式无效。", "Project field {key} has an invalid format.").format(key=key))
     return document
 
 
@@ -111,7 +113,7 @@ def write_project(path: str | Path, document: Mapping[str, Any]) -> Path:
     target = normalise_project_path(path)
     validate_project_document(dict(document))
     if not target.parent.exists() or not target.parent.is_dir():
-        raise ProjectError("项目保存位置不存在。")
+        raise ProjectError(tr('项目保存位置不存在。', 'The project destination does not exist.'))
     temporary_name: str | None = None
     try:
         descriptor, temporary_name = tempfile.mkstemp(
@@ -124,7 +126,7 @@ def write_project(path: str | Path, document: Mapping[str, Any]) -> Path:
         os.replace(temporary_name, target)
         temporary_name = None
     except (OSError, TypeError, ValueError) as exc:
-        raise ProjectError("无法安全写入项目文件；原有项目未被替换。") from exc
+        raise ProjectError(tr('无法安全写入项目文件；原有项目未被替换。', 'The project file could not be written safely. The original project was preserved.')) from exc
     finally:
         if temporary_name:
             try:
@@ -142,11 +144,11 @@ def read_project(path: str | Path) -> dict[str, Any]:
             document = json.load(
                 handle,
                 parse_constant=lambda value: (_ for _ in ()).throw(
-                    ProjectError(f"项目文件包含不允许的 JSON 常量：{value}")
+                    ProjectError(tr("项目文件包含不允许的 JSON 常量：{value}", "The project file contains a forbidden JSON constant: {value}").format(value=value))
                 ),
             )
     except ProjectError:
         raise
     except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
-        raise ProjectError("无法读取项目文件，文件可能已损坏或不是 UTF-8 JSON。") from exc
+        raise ProjectError(tr('无法读取项目文件，文件可能已损坏或不是 UTF-8 JSON。', 'Cannot read the project file. It may be damaged or is not UTF-8 JSON.')) from exc
     return validate_project_document(document)

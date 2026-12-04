@@ -5,6 +5,8 @@ It receives a frozen, duck-typed view of batch rows and never changes a fit resu
 """
 from __future__ import annotations
 
+from i18n import tr
+
 import math
 import os
 import tempfile
@@ -23,6 +25,17 @@ class TrendError(ValueError):
 
 Metric = Literal["density", "log_density", "potential", "beta_anodic", "beta_cathodic"]
 Mode = Literal["categorical", "numeric"]
+
+
+def _display_status(status: str) -> str:
+    names = {
+        "成功": "Success",
+        "待计算": "Pending",
+        "导入失败": "Import failed",
+        "拟合失败": "Fit failed",
+        "未知状态": "Unknown status",
+    }
+    return tr(status, names.get(status, status))
 
 
 @dataclass(frozen=True)
@@ -136,13 +149,13 @@ def make_trend_records(rows: Iterable[object]) -> tuple[TrendRecord, ...]:
             unique_id = f"{record_id}#{suffix}"
             suffix += 1
         used_ids.add(unique_id)
-        status = str(getattr(row, "status", "未知状态"))
+        status = str(getattr(row, "status", tr('未知状态', 'Unknown status')))
         result = getattr(row, "result", None)
         reason = ""
         if status != "成功":
-            reason = f"状态为“{status}”"
+            reason = tr("状态为“{status}”", "Status: {status}").format(status=_display_status(status))
         elif result is None:
-            reason = "没有可用拟合结果"
+            reason = tr('没有可用拟合结果', 'No fit result is available')
         density = _finite(getattr(result, "j0_ma_cm2", None)) if result is not None else None
         log_density = _finite(getattr(result, "log_j0", None)) if result is not None else None
         potential = _finite(getattr(result, "equilibrium_potential_v", None)) if result is not None else None
@@ -158,9 +171,9 @@ def make_trend_records(rows: Iterable[object]) -> tuple[TrendRecord, ...]:
         reference_electrode = str(getattr(metadata, "reference_electrode", "")) if metadata is not None else ""
         notes = str(getattr(metadata, "notes", "")) if metadata is not None else ""
         if not reason and (density is None or density <= 0 or log_density is None or potential is None):
-            reason = "拟合结果含非有限或非正电流密度"
+            reason = tr('拟合结果含非有限或非正电流密度', 'Fit result contains non-finite or nonpositive current density')
         if not reason and (cathodic_slope is None or anodic_slope is None or cathodic_slope >= 0 or anodic_slope <= 0):
-            reason = "Tafel 斜率无效"
+            reason = tr('Tafel 斜率无效', 'Invalid Tafel slope')
         records.append(TrendRecord(
             unique_id, source_path, sample_name, status, reason,
             _finite(getattr(row, "area_cm2", None)),
@@ -189,18 +202,18 @@ def metric_value(record: TrendRecord, metric: Metric) -> float:
     }
     value = values[metric]
     if value is None or not math.isfinite(value):
-        raise TrendError("所选指标没有有限数值。")
+        raise TrendError(tr('所选指标没有有限数值。', 'The selected metric has no finite value.'))
     return float(value)
 
 
 def metric_label(metric: Metric) -> str:
     return {
         # ASCII keeps matplotlib labels portable on Windows systems without a CJK superscript glyph.
-        "density": "电流密度 (mA cm^-2)",
-        "log_density": "log10(电流密度 / mA cm^-2)",
-        "potential": "平衡/腐蚀电位 (V)",
-        "beta_anodic": "阳极 Tafel beta_a (mV dec^-1)",
-        "beta_cathodic": "阴极 Tafel beta_c (mV dec^-1)",
+        "density": tr('电流密度 (mA cm^-2)', 'Current density (mA cm^-2)'),
+        "log_density": tr('log10(电流密度 / mA cm^-2)', 'log10(Current density / mA cm^-2)'),
+        "potential": tr('平衡/腐蚀电位 (V)', 'Equilibrium/corrosion potential (V)'),
+        "beta_anodic": tr('阳极 Tafel beta_a (mV dec^-1)', 'Anodic Tafel beta_a (mV dec^-1)'),
+        "beta_cathodic": tr('阴极 Tafel beta_c (mV dec^-1)', 'Cathodic Tafel beta_c (mV dec^-1)'),
     }[metric]
 
 
@@ -212,11 +225,11 @@ def metric_plot_label(metric: Metric, semantic: Literal["exchange", "corrosion"]
     """
     density_symbol = r"j_{\mathrm{corr}}" if semantic == "corrosion" else r"j_0"
     return {
-        "density": rf"电流密度 ${density_symbol}$ (mA cm$^{{-2}}$)",
+        "density": tr(rf"电流密度 ${density_symbol}$ (mA cm$^{{-2}}$)", rf"Current density ${density_symbol}$ (mA cm$^{{-2}}$)"),
         "log_density": rf"$\log_{{10}}\!\left[{density_symbol}/(\mathrm{{mA}}\,\mathrm{{cm}}^{{-2}})\right]$",
-        "potential": r"平衡/腐蚀电位 $E_{\mathrm{eq/corr}}$ (V)",
-        "beta_anodic": r"阳极 Tafel $\beta_{\mathrm{a}}$ (mV dec$^{-1}$)",
-        "beta_cathodic": r"阴极 Tafel $\beta_{\mathrm{c}}$ (mV dec$^{-1}$)",
+        "potential": tr('平衡/腐蚀电位 $E_{\\mathrm{eq/corr}}$ (V)', 'Equilibrium/corrosion potential $E_{\\mathrm{eq/corr}}$ (V)'),
+        "beta_anodic": tr('阳极 Tafel $\\beta_{\\mathrm{a}}$ (mV dec$^{-1}$)', 'Anodic Tafel $\\beta_{\\mathrm{a}}$ (mV dec$^{-1}$)'),
+        "beta_cathodic": tr('阴极 Tafel $\\beta_{\\mathrm{c}}$ (mV dec$^{-1}$)', 'Cathodic Tafel $\\beta_{\\mathrm{c}}$ (mV dec$^{-1}$)'),
     }[metric]
 
 
@@ -226,7 +239,7 @@ def _quality_reason(record: TrendRecord, settings: TrendSettings) -> str:
     if settings.exclude_low_r_squared:
         r2_values = (record.cathodic_r_squared, record.anodic_r_squared)
         if any(value is None or value < settings.r_squared_threshold for value in r2_values):
-            return f"任一支路 R² < {settings.r_squared_threshold:.3g}"
+            return tr("任一支路 R² < {threshold:.3g}", "Either branch R² < {threshold:.3g}").format(threshold=settings.r_squared_threshold)
     try:
         metric_value(record, settings.metric)
     except TrendError as exc:
@@ -236,17 +249,17 @@ def _quality_reason(record: TrendRecord, settings: TrendSettings) -> str:
 
 def analyse_trend(inputs: Iterable[TrendInput], settings: TrendSettings) -> TrendAnalysis:
     if not math.isfinite(settings.r_squared_threshold) or not 0 <= settings.r_squared_threshold <= 1:
-        raise TrendError("R² 阈值必须在 0 到 1 之间。")
+        raise TrendError(tr('R² 阈值必须在 0 到 1 之间。', 'The R² threshold must be between 0 and 1.'))
     included: list[TrendInput] = []
     excluded: list[tuple[TrendInput, str]] = []
     grouped: dict[tuple[str, float | None], list[TrendInput]] = {}
     for item in inputs:
         if not item.include:
-            excluded.append((item, item.record.reason or "用户未纳入"))
+            excluded.append((item, item.record.reason or tr('用户未纳入', 'Excluded by user')))
             continue
         group = item.group.strip()
         if not group:
-            excluded.append((item, "分组不能为空"))
+            excluded.append((item, tr('分组不能为空', 'Group cannot be empty')))
             continue
         reason = _quality_reason(item.record, settings)
         if reason:
@@ -256,12 +269,12 @@ def analyse_trend(inputs: Iterable[TrendInput], settings: TrendSettings) -> Tren
         if settings.mode == "numeric":
             x = _finite(item.numeric_x)
             if x is None:
-                excluded.append((item, "数值横轴必须为有限数"))
+                excluded.append((item, tr('数值横轴必须为有限数', 'Numeric X must be finite')))
                 continue
         included.append(item)
         grouped.setdefault((group, x), []).append(item)
     if not included:
-        raise TrendError("没有可用于趋势分析的结果；请检查状态、分组、横轴或 R² 筛选。")
+        raise TrendError(tr('没有可用于趋势分析的结果；请检查状态、分组、横轴或 R² 筛选。', 'No results are available for trend analysis. Check statuses, groups, X values and the R² filter.'))
     summaries: list[TrendSummary] = []
     for index, ((group, x), members) in enumerate(grouped.items(), start=1):
         metric_values = np.asarray([metric_value(member.record, settings.metric) for member in members], dtype=float)
@@ -308,9 +321,9 @@ def comparisons(analysis: TrendAnalysis, baseline_key: str | None) -> dict[str, 
         return {summary.key: {"ratio": None, "relative_change_percent": None, "ie_percent": None, "ip_db": None} for summary in analysis.summaries}
     baseline = next((summary for summary in analysis.summaries if summary.key == baseline_key), None)
     if baseline is None:
-        raise TrendError("所选基准不在当前分析结果中。")
+        raise TrendError(tr('所选基准不在当前分析结果中。', 'The selected reference is not in the current analysis.'))
     if baseline.density_mean <= 0:
-        raise TrendError("基准电流密度必须为正数。")
+        raise TrendError(tr('基准电流密度必须为正数。', 'Reference current density must be positive.'))
     output: dict[str, dict[str, float | None]] = {}
     for summary in analysis.summaries:
         ratio = summary.density_mean / baseline.density_mean
@@ -339,11 +352,11 @@ def export_trend_xlsx(path: str | Path, inputs: Iterable[TrendInput], analysis: 
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise TrendError("无法创建趋势 Excel 输出目录。") from exc
+        raise TrendError(tr('无法创建趋势 Excel 输出目录。', 'Cannot create the trend Excel output folder.')) from exc
     comparisons_by_key = comparisons(analysis, baseline_key)
     workbook = Workbook()
     input_sheet = workbook.active
-    input_sheet.title = "输入与溯源"
+    input_sheet.title = tr('输入与溯源', 'Inputs and Provenance')
     input_sheet.append(["Record ID", "Source path", "Sample label", "Group", "Numeric X", "Requested include", "Actually included", "Usable", "Omission reason", "Status", "Area (cm²)", "Cathodic range low (V)", "Cathodic range high (V)", "Anodic range low (V)", "Anodic range high (V)", "Cathodic slope (dec/V)", "Anodic slope (dec/V)", "j (mA cm^-2)", "log10(j)", "Potential (V)", "Cathodic R²", "Anodic R²", "Experiment date", "Test conditions", "Reference electrode", "Notes"])
     reason_map = {id(item): reason for item, reason in analysis.excluded}
     included_ids = {id(item) for item in analysis.included}
@@ -352,8 +365,8 @@ def export_trend_xlsx(path: str | Path, inputs: Iterable[TrendInput], analysis: 
         input_sheet.append([
             _safe_excel_text(record.record_id), _safe_excel_text(record.source_path), _safe_excel_text(item.label),
             _safe_excel_text(item.group), item.numeric_x, item.include, id(item) in included_ids, record.eligible,
-            _safe_excel_text(reason_map.get(id(item), "" if id(item) in included_ids else "尚未更新分析")),
-            _safe_excel_text(record.status), record.area_cm2,
+            _safe_excel_text(reason_map.get(id(item), "" if id(item) in included_ids else tr('尚未更新分析', 'Analysis not yet updated'))),
+            _safe_excel_text(_display_status(record.status)), record.area_cm2,
             record.cathodic_range_v[0] if record.cathodic_range_v else None, record.cathodic_range_v[1] if record.cathodic_range_v else None,
             record.anodic_range_v[0] if record.anodic_range_v else None, record.anodic_range_v[1] if record.anodic_range_v else None,
             record.cathodic_slope, record.anodic_slope, record.density_ma_cm2, record.log_density,
@@ -361,7 +374,7 @@ def export_trend_xlsx(path: str | Path, inputs: Iterable[TrendInput], analysis: 
             _safe_excel_text(record.experiment_date), _safe_excel_text(record.test_conditions),
             _safe_excel_text(record.reference_electrode), _safe_excel_text(record.notes),
         ])
-    summary_sheet = workbook.create_sheet("趋势汇总")
+    summary_sheet = workbook.create_sheet(tr('趋势汇总', 'Trend Summary'))
     summary_sheet.append(["Summary key", "Group", "X", "n", metric_label(analysis.settings.metric) + " mean", "Metric sample SD", "Density mean (mA cm^-2)", "Density sample SD", "Density CV (%)", "mean[log10(j)]", "log10(mean[j])", "j/jref", "Relative change (%)", "IE (%)", "IP (dB)"])
     for summary in analysis.summaries:
         comparison = comparisons_by_key[summary.key]
@@ -371,24 +384,24 @@ def export_trend_xlsx(path: str | Path, inputs: Iterable[TrendInput], analysis: 
             summary.log_density_mean, summary.log_of_density_mean, comparison["ratio"], comparison["relative_change_percent"],
             comparison["ie_percent"], comparison["ip_db"],
         ])
-    regression_sheet = workbook.create_sheet("描述性回归")
+    regression_sheet = workbook.create_sheet(tr('描述性回归', 'Descriptive Regression'))
     regression_sheet.append(["Group", "Slope", "Intercept", "R²", "Number of group-points"])
     for regression in analysis.regressions:
         regression_sheet.append([_safe_excel_text(regression.group), regression.slope, regression.intercept, regression.r_squared, regression.count])
-    method_sheet = workbook.create_sheet("方法与设置")
-    method_sheet.append(["项目", "内容"])
-    semantic = "腐蚀电流密度 jcorr" if analysis.settings.semantic == "corrosion" else "交换电流密度 j0"
+    method_sheet = workbook.create_sheet(tr('方法与设置', 'Methods and Settings'))
+    method_sheet.append([tr('项目', 'Item'), tr('内容', 'Value')])
+    semantic = tr('腐蚀电流密度 jcorr', 'Corrosion current density jcorr') if analysis.settings.semantic == "corrosion" else tr('交换电流密度 j0', 'Exchange current density j0')
     settings_rows = [
-        ("分析语义", semantic), ("指标", metric_label(analysis.settings.metric)), ("横轴模式", analysis.settings.mode),
-        ("横轴名称", analysis.settings.x_label), ("R² 筛选", analysis.settings.exclude_low_r_squared),
-        ("R² 阈值", analysis.settings.r_squared_threshold), ("对数 Y 轴", analysis.settings.log_y),
-        ("描述性线性回归", analysis.settings.descriptive_regression), ("基准 summary key", baseline_key or "未选择"),
-        ("重复处理", "相同分组；数值横轴模式还要求相同 X。均值为算术均值，SD 为样本标准差 (ddof=1)。"),
-        ("对比", "j/jref、相对变化始终基于电流密度。腐蚀语义时 IE=(1-j/jref)*100%，IP=10log10(jref/j) dB；负 IE 不截断。"),
-        ("解释边界", "j0 不自动表示腐蚀严重程度；jcorr 仅在同一腐蚀体系和可比条件下解释。未计算腐蚀速率、机理或显著性。"),
-        ("数据来源", "每条拟合的完整本地来源路径、面积、手动拟合范围、斜率和 R² 见“输入与溯源”工作表。"),
-        ("不确定度", "误差线和导出 SD 为样本标准差 (ddof=1)，不是 SEM；基准比值、IE 与 IP 为点估计，未传播基准或样品的不确定度。"),
-        ("方法参考", "https://www.nature.com/articles/s41529-024-00435-z；https://pmc.ncbi.nlm.nih.gov/articles/PMC10537565/"),
+        (tr('分析语义', 'Analysis type'), semantic), (tr('指标', 'Metric'), metric_label(analysis.settings.metric)), (tr('横轴模式', 'X-axis mode'), analysis.settings.mode),
+        (tr('横轴名称', 'X-axis label'), analysis.settings.x_label), (tr('R² 筛选', 'R² filter'), analysis.settings.exclude_low_r_squared),
+        (tr('R² 阈值', 'R² threshold'), analysis.settings.r_squared_threshold), (tr('对数 Y 轴', 'Logarithmic Y axis'), analysis.settings.log_y),
+        (tr('描述性线性回归', 'Descriptive linear regression'), analysis.settings.descriptive_regression), (tr('基准 summary key', 'Reference summary key'), baseline_key or tr('未选择', 'Not selected')),
+        (tr('重复处理', 'Replicates'), tr('相同分组；数值横轴模式还要求相同 X。均值为算术均值，SD 为样本标准差 (ddof=1)。', 'The same group, and in numeric X mode the same X value. The mean is arithmetic and SD is sample standard deviation (ddof=1).')),
+        (tr('对比', 'Comparison'), tr('j/jref、相对变化始终基于电流密度。腐蚀语义时 IE=(1-j/jref)*100%，IP=10log10(jref/j) dB；负 IE 不截断。', 'j/jref and relative change use current density. For corrosion, IE=(1-j/jref)*100% and IP=10log10(jref/j) dB. Negative IE values are retained.')),
+        (tr('解释边界', 'Interpretation'), tr('j0 不自动表示腐蚀严重程度；jcorr 仅在同一腐蚀体系和可比条件下解释。未计算腐蚀速率、机理或显著性。', 'j0 does not automatically indicate corrosion severity. Interpret jcorr only for comparable conditions within the same corrosion system. Corrosion rate, mechanism and significance are not calculated.')),
+        (tr('数据来源', 'Data provenance'), tr('每条拟合的完整本地来源路径、面积、手动拟合范围、斜率和 R² 见“输入与溯源”工作表。', 'See the Inputs and Provenance sheet for source paths, areas, manual fitting ranges, slopes and R² values.')),
+        (tr('不确定度', 'Uncertainty'), tr('误差线和导出 SD 为样本标准差 (ddof=1)，不是 SEM；基准比值、IE 与 IP 为点估计，未传播基准或样品的不确定度。', 'Error bars and exported SD are sample standard deviations (ddof=1). Reference ratios, IE and IP are point estimates without uncertainty propagation.')),
+        (tr('方法参考', 'Method references'), "https://www.nature.com/articles/s41529-024-00435-z；https://pmc.ncbi.nlm.nih.gov/articles/PMC10537565/"),
     ]
     for name, value in settings_rows:
         method_sheet.append([name, _safe_excel_text(value) if isinstance(value, str) else value])
@@ -408,7 +421,7 @@ def export_trend_xlsx(path: str | Path, inputs: Iterable[TrendInput], analysis: 
         workbook.save(temporary_name)
         os.replace(temporary_name, target)
     except OSError as exc:
-        raise TrendError("无法写入趋势 Excel 文件（请确认目录可写且文件未被 Excel 打开）。") from exc
+        raise TrendError(tr('无法写入趋势 Excel 文件（请确认目录可写且文件未被 Excel 打开）。', 'Cannot write the trend Excel file. Check folder permissions and close the file in Excel.')) from exc
     finally:
         workbook.close()
         if temporary_name:
@@ -427,7 +440,7 @@ def export_trend_png(path: str | Path, figure: object) -> Path:
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise TrendError("无法创建趋势 PNG 输出目录。") from exc
+        raise TrendError(tr('无法创建趋势 PNG 输出目录。', 'Cannot create the trend PNG output folder.')) from exc
     temporary_name: str | None = None
     try:
         with tempfile.NamedTemporaryFile(prefix=f".{target.stem}-", suffix=".png", dir=target.parent, delete=False) as handle:
@@ -435,7 +448,7 @@ def export_trend_png(path: str | Path, figure: object) -> Path:
         figure.savefig(temporary_name, dpi=300, format="png", bbox_inches="tight", pad_inches=0.15)  # type: ignore[union-attr]
         os.replace(temporary_name, target)
     except (OSError, ValueError) as exc:
-        raise TrendError("无法写入趋势 PNG 图片。") from exc
+        raise TrendError(tr('无法写入趋势 PNG 图片。', 'Cannot write the trend PNG image.')) from exc
     finally:
         if temporary_name:
             try:
@@ -471,53 +484,55 @@ class TrendAnalysisDialog(QDialog):
         ]
         self.analysis: TrendAnalysis | None = None
         self._updating = False
-        self.setWindowTitle("批量趋势分析")
+        self.setWindowTitle(tr('批量趋势分析', 'Batch Trend Analysis'))
         self.resize(1240, 780)
         self._build_ui()
         style_window(self)
         self._populate_table()
         if project_state is None:
-            self._invalidate("请设置分组/横轴后点击“更新分析”。")
+            self._invalidate(tr('请设置分组/横轴后点击“更新分析”。', 'Set groups and X values, then select Update Analysis.'))
         else:
             self.restore_project_state(project_state)
 
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
-        controls = QGroupBox("趋势设置")
+        controls = QGroupBox(tr('趋势设置', 'Trend Settings'))
         form = QGridLayout(controls)
-        self.semantic_combo = QComboBox(); self.semantic_combo.addItem("交换电流密度 j₀", "exchange"); self.semantic_combo.addItem("腐蚀电流密度 jcorr（按腐蚀体系解释）", "corrosion")
+        self.semantic_combo = QComboBox(); self.semantic_combo.addItem(tr('交换电流密度 j₀', 'Exchange current density j₀'), "exchange"); self.semantic_combo.addItem(tr('腐蚀电流密度 jcorr（按腐蚀体系解释）', 'Corrosion current density jcorr'), "corrosion")
         self.metric_combo = QComboBox()
-        for text, metric in self.METRICS: self.metric_combo.addItem(text, metric)
-        self.mode_combo = QComboBox(); self.mode_combo.addItem("样品/处理条件（分类）", "categorical"); self.mode_combo.addItem("数值横轴（时间、循环、浓度等）", "numeric")
-        self.x_label_edit = QLineEdit("条件")
-        self.r2_filter = QCheckBox("排除任一支路 R² 低于"); self.r2_threshold = QDoubleSpinBox(); self.r2_threshold.setRange(0, 1); self.r2_threshold.setDecimals(3); self.r2_threshold.setValue(0.95); self.r2_threshold.setEnabled(False)
-        self.log_y_check = QCheckBox("正电流密度使用对数 Y 轴")
-        self.regression_check = QCheckBox("数值横轴：显示描述性线性回归")
-        self.update_button = QPushButton("更新分析")
-        self.export_button = QPushButton("导出趋势 Excel (.xlsx)"); self.export_button.setEnabled(False)
-        self.export_png_button = QPushButton("导出趋势图片 (.png)"); self.export_png_button.setEnabled(False)
-        style_button(self.update_button, "primary", "使用当前分组、筛选和指标重新生成趋势图")
-        style_button(self.export_button, "export", "导出分组输入、汇总、基准比较和方法设置")
-        style_button(self.export_png_button, "export", "以 300 dpi 导出当前趋势图")
+        for text, metric in self.METRICS:
+            english = {"density": "Current density j (mA cm⁻²)", "potential": "Equilibrium/corrosion potential (V)", "beta_anodic": "Anodic Tafel βₐ (mV dec⁻¹)", "beta_cathodic": "Cathodic Tafel βc (mV dec⁻¹)"}.get(metric, text)
+            self.metric_combo.addItem(tr(text, english), metric)
+        self.mode_combo = QComboBox(); self.mode_combo.addItem(tr('样品/处理条件（分类）', 'Sample/treatment (categorical)'), "categorical"); self.mode_combo.addItem(tr('数值横轴（时间、循环、浓度等）', 'Numeric X (time, cycles, concentration, etc.)'), "numeric")
+        self.x_label_edit = QLineEdit(tr("条件", "Condition"))
+        self.r2_filter = QCheckBox(tr('排除任一支路 R² 低于', 'Exclude if either branch R² is below')); self.r2_threshold = QDoubleSpinBox(); self.r2_threshold.setRange(0, 1); self.r2_threshold.setDecimals(3); self.r2_threshold.setValue(0.95); self.r2_threshold.setEnabled(False)
+        self.log_y_check = QCheckBox(tr('正电流密度使用对数 Y 轴', 'Use logarithmic Y for positive current density'))
+        self.regression_check = QCheckBox(tr('数值横轴：显示描述性线性回归', 'Numeric X: show descriptive linear regression'))
+        self.update_button = QPushButton(tr('更新分析', 'Update Analysis'))
+        self.export_button = QPushButton(tr('导出趋势 Excel (.xlsx)', 'Export Trend Excel (.xlsx)')); self.export_button.setEnabled(False)
+        self.export_png_button = QPushButton(tr('导出趋势图片 (.png)', 'Export Trend Image (.png)')); self.export_png_button.setEnabled(False)
+        style_button(self.update_button, "primary", tr('使用当前分组、筛选和指标重新生成趋势图', 'Update the trend chart using current groups, filters and metric'))
+        style_button(self.export_button, "export", tr('导出分组输入、汇总、基准比较和方法设置', 'Export inputs, summaries, reference comparisons and method settings'))
+        style_button(self.export_png_button, "export", tr('以 300 dpi 导出当前趋势图', 'Export the current trend chart at 300 dpi'))
         self.baseline_combo = QComboBox(); self.baseline_combo.setEnabled(False)
-        form.addWidget(QLabel("分析语义"), 0, 0); form.addWidget(self.semantic_combo, 0, 1); form.addWidget(QLabel("纵轴指标"), 0, 2); form.addWidget(self.metric_combo, 0, 3)
-        form.addWidget(QLabel("横轴"), 1, 0); form.addWidget(self.mode_combo, 1, 1); form.addWidget(QLabel("横轴名称"), 1, 2); form.addWidget(self.x_label_edit, 1, 3)
+        form.addWidget(QLabel(tr('分析语义', 'Analysis type')), 0, 0); form.addWidget(self.semantic_combo, 0, 1); form.addWidget(QLabel(tr('纵轴指标', 'Y-axis metric')), 0, 2); form.addWidget(self.metric_combo, 0, 3)
+        form.addWidget(QLabel(tr('横轴', 'X axis')), 1, 0); form.addWidget(self.mode_combo, 1, 1); form.addWidget(QLabel(tr('横轴名称', 'X-axis label')), 1, 2); form.addWidget(self.x_label_edit, 1, 3)
         form.addWidget(self.r2_filter, 2, 0); form.addWidget(self.r2_threshold, 2, 1); form.addWidget(self.log_y_check, 2, 2); form.addWidget(self.regression_check, 2, 3)
-        form.addWidget(QLabel("基准（汇总点）"), 3, 0); form.addWidget(self.baseline_combo, 3, 1, 1, 2); form.addWidget(self.update_button, 3, 3); form.addWidget(self.export_button, 3, 4); form.addWidget(self.export_png_button, 3, 5)
+        form.addWidget(QLabel(tr('基准（汇总点）', 'Reference (summary point)')), 3, 0); form.addWidget(self.baseline_combo, 3, 1, 1, 2); form.addWidget(self.update_button, 3, 3); form.addWidget(self.export_button, 3, 4); form.addWidget(self.export_png_button, 3, 5)
         outer.addWidget(controls)
-        help_label = QLabel("<i>j</i><sub>0</sub> 用于反应动力学比较，数值变大不自动表示腐蚀更严重。仅在同一腐蚀体系与可比条件下，较小 <i>j</i><sub>corr</sub> 才表示较低均匀腐蚀电流；本工具不会自动排名或推断机理。")
+        help_label = QLabel(tr('<i>j</i><sub>0</sub> 用于反应动力学比较，数值变大不自动表示腐蚀更严重。仅在同一腐蚀体系与可比条件下，较小 <i>j</i><sub>corr</sub> 才表示较低均匀腐蚀电流；本工具不会自动排名或推断机理。', '<i>j</i><sub>0</sub> compares reaction kinetics and does not automatically indicate corrosion severity. A lower <i>j</i><sub>corr</sub> indicates lower uniform corrosion current only within a comparable corrosion system and conditions. No automatic ranking or mechanistic inference is performed.'))
         help_label.setTextFormat(Qt.TextFormat.RichText)
         help_label.setWordWrap(True); help_label.setObjectName("sectionHint"); outer.addWidget(help_label)
         references = {record.reference_electrode.strip() for record in self.records}
         if not references or "" in references:
-            reference_hint = "参考电极提示：至少一个样品未填写参考电极；本趋势图保留原始结果，不会自动换算电位。"
+            reference_hint = tr('参考电极提示：至少一个样品未填写参考电极；本趋势图保留原始结果，不会自动换算电位。', 'Reference electrode: at least one sample has no reference electrode specified. Potentials are displayed without conversion.')
         elif len(references) > 1:
-            reference_hint = "参考电极提示：样品参考电极不同；本趋势图保留原始结果，不会自动换算或推断可比性。"
+            reference_hint = tr('参考电极提示：样品参考电极不同；本趋势图保留原始结果，不会自动换算或推断可比性。', 'Reference electrode: samples use different references. Potentials are displayed without conversion or inference of comparability.')
         else:
-            reference_hint = f"参考电极：{next(iter(references))}（仅作溯源显示；未进行自动换算）。"
+            reference_hint = tr("参考电极：{reference}（仅作溯源显示；未进行自动换算）。", "Reference electrode: {reference} (provenance only; no conversion).").format(reference=next(iter(references)))
         self.reference_hint_label = QLabel(reference_hint)
         self.reference_hint_label.setWordWrap(True); self.reference_hint_label.setObjectName("sectionHint"); outer.addWidget(self.reference_hint_label)
-        self.summary_label = QLabel("尚未更新分析。")
+        self.summary_label = QLabel(tr('尚未更新分析。', 'Analysis has not been updated.'))
         self.summary_label.setWordWrap(True)
         self.summary_scroll = QScrollArea()
         self.summary_scroll.setWidgetResizable(True)
@@ -526,7 +541,7 @@ class TrendAnalysisDialog(QDialog):
         self.summary_scroll.setObjectName("trendSummary")
         outer.addWidget(self.summary_scroll)
         splitter = QSplitter(Qt.Orientation.Vertical)
-        self.table = QTableWidget(0, 7); self.table.setHorizontalHeaderLabels(["纳入", "样品标签", "分组", "数值 X", "状态", "可用性/排除原因", "来源"]); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.SelectedClicked)
+        self.table = QTableWidget(0, 7); self.table.setHorizontalHeaderLabels([tr('纳入', 'Include'), tr('样品标签', 'Sample label'), tr('分组', 'Group'), tr('数值 X', 'Numeric X'), tr('状态', 'Status'), tr('可用性/排除原因', 'Availability/exclusion reason'), tr('来源', 'Source')]); self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows); self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.SelectedClicked)
         self.table.setColumnWidth(1, 150); self.table.setColumnWidth(2, 170); self.table.setColumnWidth(3, 100); self.table.setColumnWidth(4, 90); self.table.setColumnWidth(5, 220); self.table.setColumnWidth(6, 420)
         splitter.addWidget(self.table)
         self.figure = Figure(constrained_layout=True); self.canvas = FigureCanvasQTAgg(self.figure); self.axes = self.figure.add_subplot(111); splitter.addWidget(self.canvas); splitter.setSizes([300, 370]); outer.addWidget(splitter, 1)
@@ -535,15 +550,15 @@ class TrendAnalysisDialog(QDialog):
         self.update_button.clicked.connect(self.update_analysis); self.export_button.clicked.connect(self.export_excel); self.export_png_button.clicked.connect(self.export_png); self.baseline_combo.currentIndexChanged.connect(self._baseline_changed); self.r2_filter.toggled.connect(self.r2_threshold.setEnabled)
         for control in (self.semantic_combo, self.metric_combo, self.mode_combo, self.x_label_edit, self.r2_filter, self.r2_threshold, self.log_y_check, self.regression_check):
             signal = getattr(control, "currentIndexChanged", None) or getattr(control, "textChanged", None) or getattr(control, "toggled", None) or getattr(control, "valueChanged", None)
-            signal.connect(lambda *_: self._invalidate("设置已改变；请点击“更新分析”。"))
-        self.table.itemChanged.connect(lambda *_: self._invalidate("输入已改变；请点击“更新分析”。"))
+            signal.connect(lambda *_: self._invalidate(tr('设置已改变；请点击“更新分析”。', 'Settings changed. Select Update Analysis.')))
+        self.table.itemChanged.connect(lambda *_: self._invalidate(tr('输入已改变；请点击“更新分析”。', 'Inputs changed. Select Update Analysis.')))
 
     def _populate_table(self) -> None:
         self._updating = True; self.table.blockSignals(True); self.table.setRowCount(len(self.inputs))
         for row_index, item in enumerate(self.inputs):
             include = QTableWidgetItem(); include.setCheckState(Qt.CheckState.Checked if item.include else Qt.CheckState.Unchecked); include.setFlags(include.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             self.table.setItem(row_index, 0, include)
-            for column, text in ((1, item.label), (2, item.group), (3, "" if item.numeric_x is None else f"{item.numeric_x:g}"), (4, item.record.status), (5, self._display_reason(item)), (6, item.record.source_path)):
+            for column, text in ((1, item.label), (2, item.group), (3, "" if item.numeric_x is None else f"{item.numeric_x:g}"), (4, _display_status(item.record.status)), (5, self._display_reason(item)), (6, item.record.source_path)):
                 cell = QTableWidgetItem(text)
                 if column >= 4: cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.table.setItem(row_index, column, cell)
@@ -558,8 +573,8 @@ class TrendAnalysisDialog(QDialog):
         r2_values = [value for value in (item.record.cathodic_r_squared, item.record.anodic_r_squared) if value is not None]
         minimum_r2 = min(r2_values) if r2_values else None
         if minimum_r2 is not None and minimum_r2 < self.r2_threshold.value():
-            return f"R² 提示：最低 {minimum_r2:.4g} < {self.r2_threshold.value():.3g}"
-        return "可用"
+            return tr("R² 提示：最低 {minimum:.4g} < {threshold:.3g}", "R² hint: minimum {minimum:.4g} < {threshold:.3g}").format(minimum=minimum_r2, threshold=self.r2_threshold.value())
+        return tr('可用', 'Available')
 
     def _refresh_display_reasons(self) -> None:
         if self.analysis is None:
@@ -573,7 +588,7 @@ class TrendAnalysisDialog(QDialog):
         self.table.blockSignals(False); self._updating = False
 
     def _settings(self) -> TrendSettings:
-        return TrendSettings(metric=self.metric_combo.currentData(), semantic=self.semantic_combo.currentData(), mode=self.mode_combo.currentData(), x_label=self.x_label_edit.text().strip() or "条件", exclude_low_r_squared=self.r2_filter.isChecked(), r_squared_threshold=self.r2_threshold.value(), log_y=self.log_y_check.isChecked(), descriptive_regression=self.regression_check.isChecked())
+        return TrendSettings(metric=self.metric_combo.currentData(), semantic=self.semantic_combo.currentData(), mode=self.mode_combo.currentData(), x_label=self.x_label_edit.text().strip() or tr("条件", "Condition"), exclude_low_r_squared=self.r2_filter.isChecked(), r_squared_threshold=self.r2_threshold.value(), log_y=self.log_y_check.isChecked(), descriptive_regression=self.regression_check.isChecked())
 
     def _current_inputs(self) -> list[TrendInput]:
         values: list[TrendInput] = []
@@ -587,13 +602,13 @@ class TrendAnalysisDialog(QDialog):
     @staticmethod
     def _finite_project_number(value: object, field: str) -> float:
         if isinstance(value, bool):
-            raise TrendError(f"趋势项目字段“{field}”必须是数值。")
+            raise TrendError(tr("趋势项目字段“{field}”必须是数值。", "Trend project field {field} must be numeric.").format(field=field))
         try:
             number = float(value)
         except (TypeError, ValueError) as exc:
-            raise TrendError(f"趋势项目字段“{field}”必须是数值。") from exc
+            raise TrendError(tr("趋势项目字段“{field}”必须是数值。", "Trend project field {field} must be numeric.").format(field=field)) from exc
         if not math.isfinite(number):
-            raise TrendError(f"趋势项目字段“{field}”必须是有限数值。")
+            raise TrendError(tr("趋势项目字段“{field}”必须是有限数值。", "Trend project field {field} must be finite.").format(field=field))
         return number
 
     def project_state(self) -> dict[str, object]:
@@ -607,7 +622,7 @@ class TrendAnalysisDialog(QDialog):
         for item in inputs:
             numeric_x = item.numeric_x
             if numeric_x is not None and not math.isfinite(numeric_x):
-                raise TrendError("数值 X 必须是有限数值，或留空。")
+                raise TrendError(tr('数值 X 必须是有限数值，或留空。', 'Numeric X must be finite or left blank.'))
             serialised_inputs.append({
                 "record_id": item.record.record_id,
                 "include": bool(item.include),
@@ -634,53 +649,53 @@ class TrendAnalysisDialog(QDialog):
 
     def _validated_project_state(self, state: object) -> tuple[list[TrendInput], TrendSettings, str | None]:
         if not isinstance(state, dict) or state.get("version") != 1:
-            raise TrendError("趋势项目状态格式或版本无效。")
+            raise TrendError(tr('趋势项目状态格式或版本无效。', 'Trend project state format or version is invalid.'))
         raw_inputs = state.get("inputs")
         raw_settings = state.get("settings")
         if not isinstance(raw_inputs, list) or not isinstance(raw_settings, dict):
-            raise TrendError("趋势项目缺少输入或设置。")
+            raise TrendError(tr('趋势项目缺少输入或设置。', 'The trend project is missing inputs or settings.'))
         record_by_id = {record.record_id: record for record in self.records}
         if len(record_by_id) != len(self.records) or len(raw_inputs) != len(self.records):
-            raise TrendError("趋势项目与当前批量样品不匹配。")
+            raise TrendError(tr('趋势项目与当前批量样品不匹配。', 'The trend project does not match the current batch samples.'))
         rebuilt: list[TrendInput] = []
         seen: set[str] = set()
         for raw in raw_inputs:
             if not isinstance(raw, dict):
-                raise TrendError("趋势项目包含无效样品输入。")
+                raise TrendError(tr('趋势项目包含无效样品输入。', 'The trend project contains invalid sample inputs.'))
             record_id = raw.get("record_id")
             if not isinstance(record_id, str) or record_id not in record_by_id or record_id in seen:
-                raise TrendError("趋势项目的样品标识与当前批量样品不匹配。")
+                raise TrendError(tr('趋势项目的样品标识与当前批量样品不匹配。', 'Trend project sample IDs do not match the current batch samples.'))
             seen.add(record_id)
             include = raw.get("include")
             label = raw.get("label")
             group = raw.get("group")
             numeric_x = raw.get("numeric_x")
             if not isinstance(include, bool) or not isinstance(label, str) or not isinstance(group, str):
-                raise TrendError("趋势项目的样品设置格式无效。")
+                raise TrendError(tr('趋势项目的样品设置格式无效。', 'Trend project sample settings have an invalid format.'))
             if len(label) > 500 or len(group) > 500:
-                raise TrendError("趋势项目的样品标签或分组过长。")
+                raise TrendError(tr('趋势项目的样品标签或分组过长。', 'A trend project sample label or group is too long.'))
             if numeric_x is not None:
                 numeric_x = self._finite_project_number(numeric_x, "numeric_x")
             rebuilt.append(TrendInput(record_by_id[record_id], include=include, label=label, group=group, numeric_x=numeric_x))
         if seen != set(record_by_id):
-            raise TrendError("趋势项目没有覆盖当前全部批量样品。")
+            raise TrendError(tr('趋势项目没有覆盖当前全部批量样品。', 'The trend project does not cover all current batch samples.'))
         metric = raw_settings.get("metric")
         semantic = raw_settings.get("semantic")
         mode = raw_settings.get("mode")
         x_label = raw_settings.get("x_label")
         if metric not in {"density", "log_density", "potential", "beta_anodic", "beta_cathodic"} or semantic not in {"exchange", "corrosion"} or mode not in {"categorical", "numeric"} or not isinstance(x_label, str) or len(x_label) > 500:
-            raise TrendError("趋势项目的分析设置无效。")
+            raise TrendError(tr('趋势项目的分析设置无效。', 'Trend project analysis settings are invalid.'))
         bool_names = ("exclude_low_r_squared", "log_y", "descriptive_regression")
         if any(not isinstance(raw_settings.get(name), bool) for name in bool_names):
-            raise TrendError("趋势项目的布尔设置无效。")
+            raise TrendError(tr('趋势项目的布尔设置无效。', 'Trend project Boolean settings are invalid.'))
         threshold = self._finite_project_number(raw_settings.get("r_squared_threshold"), "r_squared_threshold")
         if not 0 <= threshold <= 1:
-            raise TrendError("趋势项目的 R² 阈值必须在 0 到 1 之间。")
+            raise TrendError(tr('趋势项目的 R² 阈值必须在 0 到 1 之间。', 'The trend project R² threshold must be between 0 and 1.'))
         baseline_key = state.get("baseline_key")
         if baseline_key is not None and not isinstance(baseline_key, str):
-            raise TrendError("趋势项目的基准设置无效。")
+            raise TrendError(tr('趋势项目的基准设置无效。', 'The trend project reference setting is invalid.'))
         settings = TrendSettings(
-            metric=metric, semantic=semantic, mode=mode, x_label=x_label or "条件",
+            metric=metric, semantic=semantic, mode=mode, x_label=x_label or tr("条件", "Condition"),
             exclude_low_r_squared=raw_settings["exclude_low_r_squared"],
             r_squared_threshold=threshold, log_y=raw_settings["log_y"],
             descriptive_regression=raw_settings["descriptive_regression"],
@@ -709,24 +724,24 @@ class TrendAnalysisDialog(QDialog):
             if baseline_index >= 0:
                 self.baseline_combo.setCurrentIndex(baseline_index)
             else:
-                self.status_label.setText(self.status_label.text() + " 保存的基准在当前可用汇总中不存在，已不设基准。")
+                self.status_label.setText(self.status_label.text() + tr(' 保存的基准在当前可用汇总中不存在，已不设基准。', ' The saved reference is absent from the current summary and has been cleared.'))
 
     def _invalidate(self, message: str) -> None:
         if self._updating: return
-        self.analysis = None; self.export_button.setEnabled(False); self.export_png_button.setEnabled(False); self.baseline_combo.blockSignals(True); self.baseline_combo.clear(); self.baseline_combo.setEnabled(False); self.baseline_combo.blockSignals(False); self.summary_label.setText("分析结果已过期：请更新分析。") ; self.status_label.setText(message)
+        self.analysis = None; self.export_button.setEnabled(False); self.export_png_button.setEnabled(False); self.baseline_combo.blockSignals(True); self.baseline_combo.clear(); self.baseline_combo.setEnabled(False); self.baseline_combo.blockSignals(False); self.summary_label.setText(tr('分析结果已过期：请更新分析。', 'Analysis is out of date. Select Update Analysis.')) ; self.status_label.setText(message)
 
     def update_analysis(self) -> None:
         try:
             self.inputs = self._current_inputs(); self.analysis = analyse_trend(self.inputs, self._settings())
         except TrendError as exc:
             self.analysis = None; self.export_button.setEnabled(False); self.status_label.setText(str(exc)); return
-        self.baseline_combo.blockSignals(True); self.baseline_combo.clear(); self.baseline_combo.addItem("不设基准", None)
+        self.baseline_combo.blockSignals(True); self.baseline_combo.clear(); self.baseline_combo.addItem(tr('不设基准', 'No reference'), None)
         for summary in self.analysis.summaries: self.baseline_combo.addItem(f"{summary.group}" + ("" if summary.x is None else f" @ {summary.x:g}") + f" (n={summary.count})", summary.key)
         self.baseline_combo.setEnabled(True); self.baseline_combo.blockSignals(False); self.export_button.setEnabled(True); self.export_png_button.setEnabled(True)
         self._refresh_display_reasons()
         self._draw(); self._update_summary_label()
-        suffix = f"；对数 Y 轴下有 {self._log_errorbars_skipped} 条均值−SD 不为正，未绘制该误差线" if self._log_errorbars_skipped else ""
-        self.status_label.setText(f"已更新：纳入 {len(self.analysis.included)} 条，排除 {len(self.analysis.excluded)} 条；误差线为样本 SD，n=1 时不显示{suffix}。")
+        suffix = tr("；对数 Y 轴下有 {count} 条均值−SD 不为正，未绘制该误差线", "; {count} error bars omitted on log Y because mean−SD is nonpositive").format(count=self._log_errorbars_skipped) if self._log_errorbars_skipped else ""
+        self.status_label.setText(tr("已更新：纳入 {included} 条，排除 {excluded} 条；误差线为样本 SD，n=1 时不显示{suffix}。", "Updated: {included} included, {excluded} excluded; error bars show sample SD and are omitted for n=1{suffix}.").format(included=len(self.analysis.included), excluded=len(self.analysis.excluded), suffix=suffix))
 
     def _baseline_changed(self, *_: object) -> None:
         if self.analysis:
@@ -738,17 +753,17 @@ class TrendAnalysisDialog(QDialog):
         comparison_values = comparisons(self.analysis, self.baseline_combo.currentData())
         lines: list[str] = []
         for summary in self.analysis.summaries:
-            line = f"{summary.group}" + ("" if summary.x is None else f" @ {summary.x:g}") + f"：n={summary.count}，均值={summary.mean:.6g}"
+            line = f"{summary.group}" + ("" if summary.x is None else f" @ {summary.x:g}") + tr("：n={count}，均值={mean:.6g}", ": n={count}, mean={mean:.6g}").format(count=summary.count, mean=summary.mean)
             if summary.sample_sd is not None:
-                line += f"，SD={summary.sample_sd:.4g}"
+                line += tr("，SD={sd:.4g}", ", SD={sd:.4g}").format(sd=summary.sample_sd)
             comparison = comparison_values[summary.key]
             if comparison["ratio"] is not None:
-                line += f"；j/jref={comparison['ratio']:.4g}，相对变化={comparison['relative_change_percent']:.3g}%"
+                line += tr("；j/jref={ratio:.4g}，相对变化={change:.3g}%", "; j/jref={ratio:.4g}, relative change={change:.3g}%").format(ratio=comparison["ratio"], change=comparison["relative_change_percent"])
                 if comparison["ie_percent"] is not None:
-                    line += f"，IE={comparison['ie_percent']:.3g}% ，IP={comparison['ip_db']:.3g} dB"
+                    line += tr("，IE={ie:.3g}% ，IP={ip:.3g} dB", ", IE={ie:.3g}%, IP={ip:.3g} dB").format(ie=comparison["ie_percent"], ip=comparison["ip_db"])
             lines.append(line)
         for regression in self.analysis.regressions:
-            lines.append(f"描述性回归 {regression.group}：slope={regression.slope:.5g}，R²={regression.r_squared:.4g}，汇总点 n={regression.count}")
+            lines.append(tr("描述性回归 {group}：slope={slope:.5g}，R²={r2:.4g}，汇总点 n={count}", "Descriptive regression {group}: slope={slope:.5g}, R²={r2:.4g}, summary points n={count}").format(group=regression.group, slope=regression.slope, r2=regression.r_squared, count=regression.count))
         self.summary_label.setText("\n".join(lines))
 
     def _draw(self) -> None:
@@ -799,38 +814,38 @@ class TrendAnalysisDialog(QDialog):
                 self.axes.plot(x_line, regression.slope * x_line + regression.intercept, linestyle="--", linewidth=1.2, label=f"{group} fit (R²={regression.r_squared:.3g})")
             if len(groups) > 1 or analysis.regressions: self.axes.legend()
         if use_log_y and all(summary.mean > 0 for summary in analysis.summaries): self.axes.set_yscale("log")
-        self.axes.set_xlabel(settings.x_label if settings.mode == "numeric" else "样品/处理条件")
+        self.axes.set_xlabel(settings.x_label if settings.mode == "numeric" else tr('样品/处理条件', 'Sample/treatment'))
         self.axes.set_ylabel(metric_plot_label(settings.metric, settings.semantic)); self.axes.grid(True, alpha=0.25); self.canvas.draw_idle()
         self._log_errorbars_skipped = skipped_log_errorbars
 
     def export_excel(self) -> None:
         if self.analysis is None: return
-        path, _ = QFileDialog.getSaveFileName(self, "导出趋势分析", "tafel_trend_analysis.xlsx", "Excel 工作簿 (*.xlsx)")
+        path, _ = QFileDialog.getSaveFileName(self, tr('导出趋势分析', 'Export Trend Analysis'), "tafel_trend_analysis.xlsx", tr('Excel 工作簿 (*.xlsx)', 'Excel Workbook (*.xlsx)'))
         if not path: return
         target = _normalise_xlsx_path(path)
         if target != Path(path) and target.exists():
-            answer = QMessageBox.question(self, "确认覆盖", f"{target.name} 已存在。是否覆盖？", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            answer = QMessageBox.question(self, tr('确认覆盖', 'Confirm Overwrite'), tr("{name} 已存在。是否覆盖？", "{name} already exists. Overwrite it?").format(name=target.name), QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
         try:
             target = export_trend_xlsx(path, self.inputs, self.analysis, self.baseline_combo.currentData())
         except TrendError as exc:
-            QMessageBox.warning(self, "趋势分析", str(exc)); return
-        self.status_label.setText(f"已导出趋势分析：{target}")
+            QMessageBox.warning(self, tr('趋势分析', 'Trend Analysis'), str(exc)); return
+        self.status_label.setText(tr("已导出趋势分析：{target}", "Trend analysis exported: {target}").format(target=target))
 
     def export_png(self) -> None:
         if self.analysis is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "导出趋势图片", "tafel_trend.png", "PNG 图片 (*.png)")
+        path, _ = QFileDialog.getSaveFileName(self, tr('导出趋势图片', 'Export Trend Image'), "tafel_trend.png", tr('PNG 图片 (*.png)', 'PNG Image (*.png)'))
         if not path:
             return
         target = Path(path) if Path(path).suffix.lower() == ".png" else Path(f"{path}.png")
         if target != Path(path) and target.exists():
-            answer = QMessageBox.question(self, "确认覆盖", f"{target.name} 已存在。是否覆盖？", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            answer = QMessageBox.question(self, tr('确认覆盖', 'Confirm Overwrite'), tr("{name} 已存在。是否覆盖？", "{name} already exists. Overwrite it?").format(name=target.name), QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
         try:
             target = export_trend_png(path, self.figure)
         except TrendError as exc:
-            QMessageBox.warning(self, "趋势分析", str(exc)); return
-        self.status_label.setText(f"已导出趋势图片（300 dpi）：{target}")
+            QMessageBox.warning(self, tr('趋势分析', 'Trend Analysis'), str(exc)); return
+        self.status_label.setText(tr("已导出趋势图片（300 dpi）：{target}", "Trend image exported (300 dpi): {target}").format(target=target))

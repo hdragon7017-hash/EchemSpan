@@ -6,6 +6,8 @@ contract owned by the main analyser.
 """
 from __future__ import annotations
 
+from i18n import tr
+
 import os
 import tempfile
 from dataclasses import dataclass
@@ -41,15 +43,15 @@ class PublicationFigureSettings:
 
     def validated(self) -> "PublicationFigureSettings":
         if not (1.0 <= self.width_in <= 30.0 and 1.0 <= self.height_in <= 30.0):
-            raise PlotExportError("图片宽高必须在 1～30 英寸之间。")
+            raise PlotExportError(tr('图片宽高必须在 1～30 英寸之间。', 'Figure width and height must be between 1 and 30 inches.'))
         if not 5.0 <= self.font_size <= 48.0:
-            raise PlotExportError("字号必须在 5～48 pt 之间。")
+            raise PlotExportError(tr('字号必须在 5～48 pt 之间。', 'Font size must be between 5 and 48 pt.'))
         if not 0.2 <= self.line_width <= 12.0:
-            raise PlotExportError("线宽必须在 0.2～12 pt 之间。")
+            raise PlotExportError(tr('线宽必须在 0.2～12 pt 之间。', 'Line width must be between 0.2 and 12 pt.'))
         if not 72 <= self.dpi <= 1200:
-            raise PlotExportError("分辨率必须在 72～1200 dpi 之间。")
+            raise PlotExportError(tr('分辨率必须在 72～1200 dpi 之间。', 'Resolution must be between 72 and 1200 dpi.'))
         if not self.show_data and not self.show_fits:
-            raise PlotExportError("至少选择显示原始数据或拟合线之一。")
+            raise PlotExportError(tr('至少选择显示原始数据或拟合线之一。', 'Select raw data, fitted lines, or both.'))
         return self
 
 
@@ -66,17 +68,17 @@ class PublicationSeries:
         potentials = np.asarray(self.potentials_v, dtype=float)
         log_j = np.asarray(self.log_current_density, dtype=float)
         if potentials.ndim != 1 or log_j.ndim != 1 or len(potentials) == 0 or len(potentials) != len(log_j):
-            raise PlotExportError(f"“{self.label}”缺少可绘制的电位/log(j) 数据。")
+            raise PlotExportError(tr("“{label}”缺少可绘制的电位/log(j) 数据。", "{label} lacks potential/log(j) data for plotting.").format(label=self.label))
         if not np.isfinite(potentials).all() or not np.isfinite(log_j).all():
-            raise PlotExportError(f"“{self.label}”包含非有限绘图数据。")
-        return PublicationSeries(self.label or "样品", potentials, log_j, self.result)
+            raise PlotExportError(tr("“{label}”包含非有限绘图数据。", "{label} contains non-finite plot data.").format(label=self.label))
+        return PublicationSeries(self.label or tr('样品', 'Sample'), potentials, log_j, self.result)
 
 
 def normalise_figure_path(path: str | Path, image_format: str) -> Path:
     """Append the requested format safely instead of replacing another suffix."""
     fmt = image_format.lower().lstrip(".")
     if fmt not in SUPPORTED_FIGURE_FORMATS:
-        raise PlotExportError(f"不支持的图片格式：{image_format}")
+        raise PlotExportError(tr("不支持的图片格式：{image_format}", "Unsupported image format: {image_format}").format(image_format=image_format))
     target = Path(path)
     accepted_suffixes = {f".{fmt}"}
     if fmt == "tiff":
@@ -123,7 +125,7 @@ def create_single_tafel_figure(series: PublicationSeries, settings: PublicationF
     settings = settings.validated()
     series = series.validated()
     if series.result is None:
-        raise PlotExportError("单样品论文图需要当前有效的 Tafel 拟合结果。")
+        raise PlotExportError(tr('单样品论文图需要当前有效的 Tafel 拟合结果。', 'A single-sample figure requires a current valid Tafel fit.'))
     figure = Figure(figsize=(settings.width_in, settings.height_in), constrained_layout=True)
     axes = figure.add_subplot(111)
     if settings.show_data:
@@ -143,7 +145,7 @@ def create_batch_comparison_figure(series_items: Iterable[PublicationSeries], se
     settings = settings.validated()
     series = [item.validated() for item in series_items]
     if not series:
-        raise PlotExportError("请至少选择一个有可用数据的批量样品。")
+        raise PlotExportError(tr('请至少选择一个有可用数据的批量样品。', 'Select at least one batch sample with available data.'))
     figure = Figure(figsize=(settings.width_in, settings.height_in), constrained_layout=True)
     axes = figure.add_subplot(111)
     color_cycle = ["tab:blue", "tab:orange", "tab:green", "tab:red", "tab:purple", "tab:brown", "tab:pink", "tab:gray"]
@@ -165,9 +167,9 @@ def export_figure_atomic(figure: Figure, path: str | Path, image_format: str, dp
     """Save through a same-directory temporary file, then atomically replace."""
     target = normalise_figure_path(path, image_format)
     if not target.parent.is_dir():
-        raise PlotExportError("图片导出目录不存在或不可用。")
+        raise PlotExportError(tr('图片导出目录不存在或不可用。', 'The image export folder is unavailable.'))
     if not 72 <= int(dpi) <= 1200:
-        raise PlotExportError("分辨率必须在 72～1200 dpi 之间。")
+        raise PlotExportError(tr('分辨率必须在 72～1200 dpi 之间。', 'Resolution must be between 72 and 1200 dpi.'))
     temporary_name: str | None = None
     try:
         with tempfile.NamedTemporaryFile(prefix=f".{target.stem}-", suffix=f".{image_format.lower().lstrip('.')}", dir=target.parent, delete=False) as handle:
@@ -177,7 +179,7 @@ def export_figure_atomic(figure: Figure, path: str | Path, image_format: str, dp
         temporary_name = None
         return target
     except (OSError, ValueError) as exc:
-        raise PlotExportError("无法写入图片（请确认目录可写且目标文件未被其他程序打开）。") from exc
+        raise PlotExportError(tr('无法写入图片（请确认目录可写且目标文件未被其他程序打开）。', 'Cannot write the image. Check folder permissions and close the target file in other programs.')) from exc
     finally:
         if temporary_name:
             try:

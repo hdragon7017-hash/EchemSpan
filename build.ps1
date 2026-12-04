@@ -52,11 +52,11 @@ if ($LASTEXITCODE -ne 0) { throw "Failed to upgrade pip." }
 if ($LASTEXITCODE -ne 0) { throw "Failed to install locked build dependencies." }
 Push-Location $projectRoot
 try {
-    & $PythonExe -m PyInstaller --noconfirm --clean --distpath $outputPath --workpath $workPath TafelAnalyzer.spec
+    & $PythonExe -m PyInstaller --noconfirm --clean --distpath $outputPath --workpath $workPath EchemSpan.spec
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed." }
 }
 finally {
     Pop-Location
 }
 
-Write-Host "Created: $(Join-Path $outputPath 'TafelAnalyzer.exe')"
+Write-Host "Created: $(Join-Path $outputPath 'EchemSpan.exe')"

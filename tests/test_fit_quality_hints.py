@@ -116,6 +116,7 @@ class FitQualityGuiTests(unittest.TestCase):
     def test_selection_button_rows_keep_full_height_at_default_window_size(self):
         window = TafelMainWindow()
         window.resize(1100, 720)
+        window.workbench.show_page("tafel")
         window.show()
         self.app.processEvents()
         self.assertGreaterEqual(window.range_selection_widget.height(), 36)

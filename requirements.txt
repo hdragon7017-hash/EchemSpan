@@ -2,3 +2,11 @@ numpy
 matplotlib
 PyQt6
 openpyxl
+
+originpro==1.1.15
+OriginExt==1.2.6
+
+NewareNDA==2026.6.11
+pandas==3.1.2
+xmltodict==1.0.5
+tzdata==2026.6

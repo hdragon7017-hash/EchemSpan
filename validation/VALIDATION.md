@@ -1,18 +1,17 @@
-# Tafel 分析器当前验证记录
+# EchemSpan 当前验证记录
 
-更新日期：2026-11-25。Windows 11 / Python 3.12.10。
+更新于 2026-12-04。Windows 11 / Python 3.12.10。
 
 ## 当前维护内容
 
 - 唯一源码工程：当前目录。
-- 唯一 Windows 程序：`dist/TafelAnalyzer.exe`。
-- 唯一桌面入口：“Tafel 分析器”，指向 `dist/TafelAnalyzer.exe`。
+- Windows 程序为 `dist/EchemSpan.exe`。
+- 桌面入口为「EchemSpan」。
 - 当前应用版本：1.0.0。后续需求继续更新这套源码、程序和桌面入口。
 
 ## 回归验证
 
-- `python -m unittest discover -s tests -v`：68/68 通过。
-- Windows EXE 使用 UPX 5.3.0 压缩；构建脚本可通过 `-UPXDirectory` 指定其目录。
+- `python -m unittest discover -s tests -v` 共 119 项通过。
 - 覆盖 CHI TXT/CSV 解析、面积归一化、手动 Tafel 拟合与交点、区间绘图数据 Excel、批量计算及结果管理、图上选择拟合区间、拟合质量提示、趋势统计与基准比较、项目保存恢复、参数模板、实验信息、600 dpi 图片导出、离线帮助，以及滚轮不会更改面积或拟合/导出区间。
 - 包括主窗口创建后首帧绘制前立即关闭的测试；Matplotlib 不再对已销毁的 Qt 绘图控件报错。
 - 单文件、批量、趋势和项目的原生 Qt 检查脚本位于 `validation/`，使用固定文件名，不保存多套成品版本。
@@ -20,15 +19,47 @@
 ## 科学与真实数据验证边界
 
 - 合成案例 1 和案例 2 的拟合、交点和电流密度均通过已知公式核对。
-- 用户目前没有 Origin 对照结果，因此尚未完成实际 CHI604E 文件与 Origin 的逐例对照。所需输入和核对步骤见 [Origin 对照计划](ORIGIN_COMPARISON.md)；获得原始 CHI 文件和对应 Origin 拟合数值后再补做。
+- 已验证 CHI604E 实测数据的 Origin 工程导出。独立手工拟合的对照步骤见 [Origin 对照计划](ORIGIN_COMPARISON.md)。
 - 趋势统计方法和适用范围见 [趋势方法说明](../TREND_METHODS.md)。趋势图不自动判断机理、显著性或腐蚀速率。
-- 当前不支持 XLSX 原始数据导入或自动挑选 Tafel 区域；区间仍由用户判断并手动设置。
+- Tafel 导出可自动建议拟合区间，建议范围由用户结合曲线和实验条件复核。长循环 CE 支持含明确单位的 XLSX 循环汇总表。
+
+## 统一导入验证
+
+- 从统一文件选择入口同时导入真实铜箔 Tafel TXT 和 Aurbach CE NDAX。Tafel 进入拟合工作区，Aurbach CE 自动带入所选 NDAX。两份数据分别导出可编辑 OPJU 和 PNG，原始文件 SHA256 一致。
+- 覆盖中英文文件名、TXT/CSV 与 NDAX 的分流、歧义取消、手动分析入口和重复文件去重。
+
+## 原生工作台验证
+
+- 默认进入工作台，验证半电池、对称电池、全电池、通用方法、数据文件与绘图模板导航，并检查约 1100 × 750 px 下的界面。
+- 通过顶栏统一导入实测 TXT 和 NDAX。Aurbach CE 的时间曲线从零开始，两种分析均从嵌入工作区生成 OPJU 和 PNG。
+- 两个方法工作区之间切换时保留各自结果。数据文件页显示两份记录、分析状态及各自的导出路径。两份源文件的 SHA256 与测试前一致。
+
+## 锂铜半电池 Aurbach CE 验证
+
+- 用实测 Neware NDAX 检查初始搁置去除、保留后续搁置和时间轴归零。
+- 对照仪器工步复核储锂和最终剥离容量、单圈容量、循环配对及平均库仑效率公式。
+- 重开导出的 Origin 工程，核对曲线点数与数据、工作表中的参数与工步、Times New Roman 加粗刻度、35 pt 轴标题、25 pt 刻度、3 pt 轴线和原模板轴标题坐标。另用修改过线宽、颜色和刻度字号的 OTPU 验证自定义样式传递。
+
+## 半电池长循环 CE 验证
+
+- 用三份实测 NDAX 核对活化识别、从 1 开始的正式循环编号、仪器原编号，以及末尾不完整工步的空 CE 标记。
+- 重开 OPJU 核对选段图、完整图、工步与容量、逐圈审计记录、截取依据和超出纵轴的点。原始文件及参考工程的 SHA256 在验证前后一致。
+- 改变导入顺序并切换最佳样品。Qt 和 Origin 两种视图均按实测衰减起点叠放，且重复导入复用样品颜色。
+- 检查 OPJU 和 PNG 的图例只显示样品名称，选段末圈、图层顺序及配色记录在 `PlotRanges`。
+- CSV/XLSX 解析使用包含明确容量或效率单位的合成循环汇总表做回归，原生 CEX 以要求官方导表的提示处理。
+
+## 界面语言与发行包验证
+
+- 通过临时设置验证首次启动为英语、语言菜单保存简体中文、重新打开时应用设置，以及 Qt 对话框按钮的中文翻译。
+- 在两种语言下分别导入实际 CHI 和新威 NDAX，核对 Tafel 拟合、Aurbach 平均 CE 和长循环 CE 衰减起点，结果一致，原始文件 SHA256 一致。英文 Excel 导出表页为 Plot Data、Metadata。
+- 核对 EXE 产品名和桌面快捷方式。发行目录文件名、内嵌归档的 1,144 个文件路径与 1,371 个 Python 模块名均为 ASCII，简体中文 Qt 资源可用。
 
 ## 当前成品
 
-- 文件：`dist/TafelAnalyzer.exe`
-- 大小：65,426,907 bytes（比原 81,308,707 bytes 减少约 19.5%）
-- SHA256：`8FA78F1558CE8B44D3065FEA464B666E5B2CFB42225B86E3F1FF12B2EAA85A70`
-- 单文件 EXE 自检：成功，退出码 0；涵盖 Excel、批量、趋势、PNG/TIFF/PDF/SVG 图片及内置帮助。
-- 桌面快捷方式：“Tafel 分析器”，目标为当前唯一 `dist/TafelAnalyzer.exe`。
+- 文件：`dist/EchemSpan.exe`
+- 大小为 79,427,077 bytes。
+- SHA256 为 `A59BD72677A5DD5E49CD1F14DA4E2A8AB8E8F125EEFA27C0873A69009E3A1A04`。
+- 单文件 EXE 自检退出码为 0，涵盖 Excel、批量、趋势、PNG/TIFF/PDF/SVG 图片、内置帮助、Aurbach 及长循环 CE 界面和打包模板。
+- EXE 内嵌的 9 种图标尺寸和 Qt 图标资源均与定稿 ICO 一致，主窗口及关于对话框已核对。
+- 桌面快捷方式为「EchemSpan」，目标为 `dist/EchemSpan.exe`，图标直接读取 `design/EchemSpan.ico`。
 - `dist/` 中只有这一个 EXE；替换时程序未运行。
