@@ -5,7 +5,7 @@ It receives a frozen, duck-typed view of batch rows and never changes a fit resu
 """
 from __future__ import annotations
 
-from i18n import tr
+from i18n import tr, translate_during_switch
 
 import math
 import os
@@ -514,7 +514,9 @@ class TrendAnalysisDialog(QDialog):
         style_button(self.update_button, "primary", tr('使用当前分组、筛选和指标重新生成趋势图', 'Update the trend chart using current groups, filters and metric'))
         style_button(self.export_button, "export", tr('导出分组输入、汇总、基准比较和方法设置', 'Export inputs, summaries, reference comparisons and method settings'))
         style_button(self.export_png_button, "export", tr('以 300 dpi 导出当前趋势图', 'Export the current trend chart at 300 dpi'))
-        self.baseline_combo = QComboBox(); self.baseline_combo.setEnabled(False)
+        self.baseline_combo = QComboBox()
+        self.baseline_combo.setProperty("userDataCombo", True)
+        self.baseline_combo.setEnabled(False)
         form.addWidget(QLabel(tr('分析语义', 'Analysis type')), 0, 0); form.addWidget(self.semantic_combo, 0, 1); form.addWidget(QLabel(tr('纵轴指标', 'Y-axis metric')), 0, 2); form.addWidget(self.metric_combo, 0, 3)
         form.addWidget(QLabel(tr('横轴', 'X axis')), 1, 0); form.addWidget(self.mode_combo, 1, 1); form.addWidget(QLabel(tr('横轴名称', 'X-axis label')), 1, 2); form.addWidget(self.x_label_edit, 1, 3)
         form.addWidget(self.r2_filter, 2, 0); form.addWidget(self.r2_threshold, 2, 1); form.addWidget(self.log_y_check, 2, 2); form.addWidget(self.regression_check, 2, 3)
@@ -586,6 +588,28 @@ class TrendAnalysisDialog(QDialog):
             if cell is not None:
                 cell.setText(self._display_reason(item, excluded.get(id(item))))
         self.table.blockSignals(False); self._updating = False
+
+    def retranslate_language(self) -> None:
+        """Refresh derived labels without changing the analysis or edited inputs."""
+        excluded = {id(item): reason for item, reason in self.analysis.excluded} if self.analysis else {}
+        self.table.blockSignals(True)
+        try:
+            for row, item in enumerate(self.inputs):
+                status = self.table.item(row, 4)
+                reason = self.table.item(row, 5)
+                if status is not None:
+                    status.setText(_display_status(item.record.status))
+                if reason is not None:
+                    reason.setText(translate_during_switch(self._display_reason(item, excluded.get(id(item)))))
+        finally:
+            self.table.blockSignals(False)
+        if self.analysis:
+            self._update_summary_label()
+            settings = self.analysis.settings
+            if settings.mode == "categorical":
+                self.axes.set_xlabel(tr("样品/处理条件", "Sample/treatment"))
+            self.axes.set_ylabel(metric_plot_label(settings.metric, settings.semantic))
+            self.canvas.draw_idle()
 
     def _settings(self) -> TrendSettings:
         return TrendSettings(metric=self.metric_combo.currentData(), semantic=self.semantic_combo.currentData(), mode=self.mode_combo.currentData(), x_label=self.x_label_edit.text().strip() or tr("条件", "Condition"), exclude_low_r_squared=self.r2_filter.isChecked(), r_squared_threshold=self.r2_threshold.value(), log_y=self.log_y_check.isChecked(), descriptive_regression=self.regression_check.isChecked())

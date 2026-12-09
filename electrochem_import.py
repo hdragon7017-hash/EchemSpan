@@ -11,6 +11,10 @@ import re
 
 
 class ImportMethod(Enum):
+    FULL_CYCLING = 'full_cycling'
+    FULL_RATE = 'full_rate'
+    SYMMETRIC = 'symmetric'
+    SYMMETRIC_RATE = 'symmetric_rate'
     TAFEL = 'tafel'
     AURBACH_CE = 'aurbach_ce'
     LONG_CYCLE_CE = 'long_cycle_ce'
@@ -70,6 +74,24 @@ def classify_import(path: str | Path) -> ImportMethod:
     aurbach = bool(_AURBACH.search(name))
     long_cycle = bool(_LONG_CE.search(name))
     other = bool(_OTHER_MEASUREMENT.search(name))
+    symmetric = r'对称|對稱|dui.?chen|(?<![a-z])symmetric'
+    rate = r'倍率|(?<![a-z])rate(?![a-z])'
+    if suffix in {'.ndax', '.cex'}:
+        full = r"全电池|全電池|full[ _-]?cell|(?<![A-Za-z])LFP(?![A-Za-z])"
+        full_path = next((part for part in source.parent.parts if re.search(r"全电池|全電池|full[ _-]?cell",part,re.I)), None)
+        cycling_path = any(re.search(r"循环与充放电曲线|cycling",part,re.I) for part in source.parent.parts)
+        rate_path = any(re.search(rate,part,re.I) for part in source.parent.parts)
+        if not re.search(r'(?<![a-z])(?:cv|eis)(?![a-z])|阻抗|伏安', name, re.I):
+            if (re.search(full,name,re.I) or full_path) and (re.search(rate,name,re.I) or (full_path and rate_path)):
+                return ImportMethod.FULL_RATE
+            if re.search(full,name,re.I) or (full_path and cycling_path):
+                return ImportMethod.FULL_CYCLING
+        if re.search(symmetric, name, re.I):
+            return ImportMethod.SYMMETRIC_RATE if re.search(rate, name, re.I) else ImportMethod.SYMMETRIC
+        if any(re.search(symmetric, part, re.I) for part in source.parent.parts) and (
+            re.search(rate, name, re.I) or any(re.search(rate, part, re.I) for part in source.parent.parts)
+        ):
+            return ImportMethod.SYMMETRIC_RATE
     if suffix == '.ndax':
         if aurbach and not tafel and not other:
             return ImportMethod.AURBACH_CE

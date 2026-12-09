@@ -7,10 +7,12 @@ project_root = Path(SPECPATH)
 app_icon = project_root / "design" / "EchemSpan.ico"
 datas = [(str(project_root / "samples"), "samples"),
          (str(app_icon), "design"),
+         (str(project_root / "design" / "Controls"), "design/Controls"),
          (str(project_root / "templates" / "TafelOrigin.opju"), "templates"),
          (str(project_root / "templates" / "ThesisTafelStyle.json"), "templates"),
          (str(project_root / "templates" / "AurbachCE.otpu"), "templates"),
-         (str(project_root / "templates" / "LongCycleCE.otpu"), "templates")]
+         (str(project_root / "templates" / "LongCycleCE.otpu"), "templates"),
+         (str(project_root / "templates" / "CycleProfiles.otpu"), "templates")]
 qt_bin = Path(PyQt6.__file__).resolve().parent / "Qt6" / "bin"
 qt_runtime_names = (
     "MSVCP140.dll",

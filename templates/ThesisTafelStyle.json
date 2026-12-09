@@ -19,7 +19,7 @@
     "minor_ticks_per_major_interval": 1
   },
   "line_width_pt": {
-    "measured_curve": 1.5,
+    "measured_curve": 3,
     "fit_and_extrapolation": 3,
     "intersection_leader": 1.5
   },

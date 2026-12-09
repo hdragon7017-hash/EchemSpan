@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from i18n import tr
+from origin_output import origin_session, publish_origin_pair
+from plot_limits import apply_origin_limits
 
 import json
 import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Lock
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -23,7 +24,6 @@ class OriginExportError(ValueError):
 
 _TEMPLATE = Path(__file__).resolve().parent / "templates" / "TafelOrigin.opju"
 _THESIS_STYLE = _TEMPLATE.with_name("ThesisTafelStyle.json")
-ORIGIN_EXPORT_LOCK = Lock()
 
 
 def _fit_segments(
@@ -286,10 +286,9 @@ def _prepare_fit(layer, result: TafelResult, fit_x: list[float], fit_y: list[flo
 
 def _render_native(
     op, data: ParsedData, result: TafelResult, area_cm2: float, sample: str,
-    project_path: Path, panels: tuple[Path, Path],
+    project_path: Path, panels: tuple[Path, Path], limits=None,
 ) -> None:
     style = json.loads(_THESIS_STYLE.read_text(encoding="utf-8-sig"))
-    op.set_show(False)
     if not op.open(str(_TEMPLATE), readonly=True):
         raise OriginExportError(tr('Origin 无法打开内置 Tafel 图形模板。', 'Origin cannot open the built-in Tafel graph template.'))
 
@@ -316,6 +315,9 @@ def _render_native(
     observed_y = [value for _, _, y in observations for value in (float(y.min()), float(y.max()))]
     _prepare_fit(fit[0], result, fit_x, fit_y + observed_y, style)
     _add_fit_observations(fit[0], sheet.get_book(), observations, style)
+    if limits:
+        apply_origin_limits(measured[0], limits.get('measured'))
+        apply_origin_limits(fit[0], limits.get('fit'))
 
     # Keep the vertical title in the reference page position while reserving space for decimal ticks.
     layout = style["layout"]
@@ -346,14 +348,14 @@ def _combine_panels(panels: tuple[Path, Path], preview: Path) -> None:
 
 def export_origin_project(
     destination: Path, data: ParsedData, result: TafelResult, *,
-    area_cm2: float = 1.0, sample_name: str | None = None,
+    area_cm2: float = 1.0, sample_name: str | None = None, limits=None, overwrite=False,
 ) -> tuple[Path, Path]:
     """Write an OPJU and its native graph preview without replacing existing files."""
     project = Path(destination).resolve()
     if project.suffix.lower() != ".opju" or not project.parent.is_dir():
         raise OriginExportError(tr('请选择有效的 .opju 文件名和存在的导出目录。', 'Choose a valid .opju filename and an existing export folder.'))
     preview = project.with_suffix(".png")
-    if project.exists() or preview.exists():
+    if not overwrite and (project.exists() or preview.exists()):
         raise OriginExportError(tr('同名 OPJU 或 PNG 已存在，请选择新的文件名。', 'An OPJU or PNG with this name already exists. Choose another filename.'))
     if not _TEMPLATE.is_file() or not _THESIS_STYLE.is_file():
         raise OriginExportError(tr('缺少内置的 Origin 图形模板或论文绘图样式。', 'The built-in Origin graph template or thesis style is missing.'))
@@ -361,8 +363,6 @@ def export_origin_project(
         import originpro as op
     except ImportError as exc:
         raise OriginExportError(tr('Origin 导出组件无法加载，请检查分析器安装。', 'Cannot load the Origin export component. Check the installation.')) from exc
-    if not op.oext:
-        raise OriginExportError(tr('请通过 Tafel 分析器在独立的 Origin 会话中导出。', 'Export through the analyzer in a separate Origin session.'))
 
     sample = (sample_name or Path(data.source_name).stem).strip() or "Sample"
     try:
@@ -370,19 +370,11 @@ def export_origin_project(
             native_project = Path(staging) / project.name
             panels = (Path(staging) / "measured.png", Path(staging) / "fitted.png")
             native_preview = Path(staging) / "preview.png"
-            with ORIGIN_EXPORT_LOCK:
-                try:
-                    _render_native(op, data, result, area_cm2, sample, native_project, panels)
-                finally:
-                    op.exit()
+            with origin_session(op, OriginExportError):
+                _render_native(op, data, result, area_cm2, sample, native_project, panels, limits=limits)
 
             _combine_panels(panels, native_preview)
-            native_preview.rename(preview)
-            try:
-                native_project.rename(project)
-            except OSError:
-                preview.unlink()
-                raise
+            publish_origin_pair(native_project, native_preview, project, preview, overwrite=overwrite)
     except OriginExportError:
         raise
     except Exception as exc:

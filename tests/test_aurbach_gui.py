@@ -40,7 +40,8 @@ class AurbachGuiTests(unittest.TestCase):
             def process(path):
                 observed['source'] = path
                 return result
-            def export(path, parsed, *, sample_name, template, area_cm2):
+            def export(path, parsed, *, sample_name, template, area_cm2, overwrite):
+                self.assertFalse(overwrite)
                 observed.update(destination=path, result=parsed, sample=sample_name, template=template, area=area_cm2)
                 preview.write_bytes(b'preview')
                 return path, preview
@@ -74,7 +75,7 @@ class AurbachGuiTests(unittest.TestCase):
             self.assertEqual(source.read_bytes(), b'not touched')
             dialog.close()
 
-    def test_invalid_area_and_existing_png_do_not_start_worker(self):
+    def test_invalid_area_and_declined_overwrite_do_not_start_worker(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             source = folder / 'sample.ndax'
@@ -91,9 +92,10 @@ class AurbachGuiTests(unittest.TestCase):
             self.assertIn('面积', errors[-1])
             dialog.area_input.clear()
             dest.with_suffix('.png').write_bytes(b'existing')
-            dialog.start_export()
+            with patch("aurbach_gui.confirm_origin_output", return_value=None) as confirm:
+                dialog.start_export()
             self.assertIsNone(dialog.worker)
-            self.assertIn('已存在', errors[-1])
+            confirm.assert_called_once_with(dialog, dest)
             self.assertEqual(dest.with_suffix('.png').read_bytes(), b'existing')
             dialog.close()
 

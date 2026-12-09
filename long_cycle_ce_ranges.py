@@ -38,6 +38,11 @@ def suggest_range(cycles: tuple[tuple[int, Cycle], ...], *, best: bool = False) 
         (number, cycle.ce_percent) for number, cycle in cycles
         if cycle.ce_percent is not None and isfinite(cycle.ce_percent)
     ]
+    return suggest_points(points, best=best)
+
+
+def suggest_points(points: list[tuple[int, float]], *, best: bool = False) -> RangeSuggestion:
+    """Apply the decline and display rules to a percentage-valued series."""
     if not points:
         return RangeSuggestion(0, None, tr('没有可绘制的完整正式循环', 'No complete formal cycles can be plotted'))
     last = points[-1][0]

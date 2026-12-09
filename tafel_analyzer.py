@@ -21,6 +21,7 @@ from typing import Any, Iterable, Mapping
 import numpy as np
 from electrochem_import import ImportMethod, classify_import
 from i18n import tr, initialize_language, add_language_menu
+from origin_output import choose_origin_output
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
 from tafel_plot_export import (PlotExportError, PublicationFigureSettings,
@@ -1158,6 +1159,13 @@ class HelpDialog(QDialog):
     def _link_clicked(self, url: QUrl) -> None:
         self.link_status.setText(tr("链接未自动打开：{url}。可选择文字并复制到需要的位置。", "Link not opened automatically: {url}. Select and copy it if needed.").format(url=url.toString()))
 
+    def retranslate_language(self):
+        scroll = self.browser.verticalScrollBar()
+        position = scroll.value()
+        self.browser.setHtml(quick_start_html() if self.page == "quick_start" else about_html())
+        scroll.setValue(position)
+
+
 
 class ExperimentMetadataDialog(QDialog):
     """Small explicit editor for provenance text; it has no calculation controls."""
@@ -1618,6 +1626,7 @@ class BatchAnalysisDialog(QDialog):
         template_box = QGroupBox(tr("参数模板（本机）", 'Parameter templates (local)'))
         template_form = QFormLayout(template_box)
         self.template_combo = QComboBox()
+        self.template_combo.setProperty("userDataCombo", True)
         self.load_template_button = QPushButton(tr("加载到公共参数", 'Load shared parameters'))
         self.save_template_button = QPushButton(tr("保存当前公共参数…", 'Save shared parameters…'))
         self.delete_template_button = QPushButton(tr("删除选中模板", 'Delete selected template'))
@@ -2272,6 +2281,20 @@ class BatchAnalysisDialog(QDialog):
             lines.append(tr(f"错误：{row.error}", f"Error: {row.error}"))
         return "\n".join(lines)
 
+    def retranslate_language(self):
+        for index, row in enumerate(self.rows):
+            status = self.table.item(index, 1)
+            if status is not None:
+                status.setText(_batch_status_text(row.status))
+        selected = self._selected_index()
+        row = self.rows[selected] if selected is not None and 0 <= selected < len(self.rows) else None
+        if row is not None:
+            self.selected_detail_label.setText(self._selected_detail_text(row))
+        limits = self.preview_axes.get_xlim(), self.preview_axes.get_ylim()
+        self._draw_preview(row)
+        self.preview_axes.set_xlim(limits[0])
+        self.preview_axes.set_ylim(limits[1])
+
     def _refresh_table(self, selected_index: int | None = None) -> None:
         if selected_index is None:
             selected_index = self._selected_index()
@@ -2741,14 +2764,22 @@ class OriginExportWorker(QThread):
     succeeded = pyqtSignal(str, str)
     failed = pyqtSignal(str)
 
-    def __init__(self, destination: Path, data: ParsedData, result: TafelResult, area_cm2: float, sample_name: str, parent: QWidget) -> None:
+    def __init__(self, destination: Path, data: ParsedData, result: TafelResult, area_cm2: float, sample_name: str, parent: QWidget, limits=None, *, overwrite=False) -> None:
         super().__init__(parent)
+        self.limits = limits
+        self.overwrite = overwrite
         self.destination, self.data, self.result, self.area_cm2, self.sample_name = destination, data, result, area_cm2, sample_name
 
     def run(self) -> None:
         try:
             from tafel_origin_export import export_origin_project
-            project, preview = export_origin_project(self.destination, self.data, self.result, area_cm2=self.area_cm2, sample_name=self.sample_name)
+            options = {"limits": self.limits} if self.limits else {}
+            if self.overwrite:
+                options["overwrite"] = True
+            project, preview = export_origin_project(
+                self.destination, self.data, self.result, area_cm2=self.area_cm2,
+                sample_name=self.sample_name, **options,
+            )
             self.succeeded.emit(str(project), str(preview))
         except Exception as exc:
             self.failed.emit(str(exc) or repr(exc))
@@ -2763,6 +2794,7 @@ class TafelMainWindow(QMainWindow):
         self.current_result: TafelResult | None = None
         self.current_source_path: str | None = None
         self._origin_worker: OriginExportWorker | None = None
+        self._origin_export_paths = {}
         self._origin_source_path: str | None = None
         self.metadata = ExperimentMetadata()
         self.batch_dialog: BatchAnalysisDialog | None = None
@@ -2780,7 +2812,7 @@ class TafelMainWindow(QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.resize(1100, 750)
         self._build_ui()
-        style_window(self, self.findChild(QWidget, "mainControlPanel"))
+        style_window(self)
 
     @staticmethod
     def _spin(value: float, minimum: float, maximum: float, decimals: int = 5) -> QDoubleSpinBox:
@@ -2809,6 +2841,7 @@ class TafelMainWindow(QMainWindow):
         self.clear_startup_template_action = template_menu.addAction(tr("取消启动默认", 'Clear startup default'), self.clear_startup_template)
         battery_menu = self.menuBar().addMenu(tr("电池分析", 'Battery analysis'))
         self.aurbach_action = battery_menu.addAction("Aurbach CE…", self.open_aurbach_ce)
+        battery_menu.addAction(tr("逐圈充放电", "Cycle profiles"), lambda: self.workbench.show_page("cycle_profiles"))
         help_menu = self.menuBar().addMenu(tr("帮助", 'Help'))
         self.quick_start_action = help_menu.addAction(tr("快速开始", 'Quick Start'), self.show_quick_start)
         self.about_action = help_menu.addAction(tr("关于", 'About'), self.show_about)
@@ -2817,15 +2850,13 @@ class TafelMainWindow(QMainWindow):
         workspace.setContentsMargins(0, 0, 0, 0)
         workspace.setSpacing(10)
         title_row = QHBoxLayout()
-        title = QLabel("Tafel")
-        title.setStyleSheet("font-size: 20pt; font-weight: bold;")
-        title_row.addWidget(title)
-        title_row.addStretch(1)
+
         batch_button = QPushButton(tr("批量分析", 'Batch analysis'))
         batch_button.clicked.connect(self.open_batch_analysis)
         title_row.addWidget(batch_button)
         controls = QWidget()
         controls.setObjectName("mainControlPanel")
+        controls.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         controls.setMaximumWidth(int(tr("350", "400")))
         layout = QVBoxLayout(controls)
         self.import_button = QPushButton(tr("更换数据…", 'Change data…'))
@@ -2850,17 +2881,21 @@ class TafelMainWindow(QMainWindow):
         self.source_label = QLabel(initial_source_text)
         self.source_label.setWordWrap(True)
         style_status(self.source_label, "source")
-        workspace.addWidget(self.source_label)
+        title_row.insertWidget(0, self.source_label, 1)
 
         self.tafel_tabs = QTabWidget(tafel_page)
         workspace.addWidget(self.tafel_tabs, 1)
         curve_page = QWidget()
         curve_layout = QHBoxLayout(curve_page)
-        curve_layout.setContentsMargins(0, 6, 0, 0)
+        curve_layout.setContentsMargins(10, 10, 10, 10)
+        curve_layout.setSpacing(12)
         self.tafel_tabs.addTab(curve_page, tr("曲线与参数", "Curve and parameters"))
 
         parameter_box = QGroupBox(tr("分析参数", 'Analysis parameters'))
         form = QFormLayout(parameter_box)
+        form.setContentsMargins(8, 12, 8, 8)
+        form.setHorizontalSpacing(6)
+        layout.setContentsMargins(4, 2, 4, 4)
         defaults = self._startup_template or ParameterTemplate("", 1.13, (-0.12, -0.06), (0.06, 0.12), (-0.2, 0.2))
         self.area_input = self._spin(defaults.area_cm2, 0.000001, 1_000_000.0, 6)
         self.cathodic_low = self._spin(defaults.cathodic_range_v[0], -10, 10)
@@ -2896,16 +2931,18 @@ class TafelMainWindow(QMainWindow):
         self.selection_hint = QLabel(tr("图上框选：选择阴极或阳极后，在曲线图中拖动。", 'Select a branch and drag on the plot.'))
         self.selection_hint.setWordWrap(True)
         self.selection_hint.setObjectName("sectionHint")
-        form.addRow(QLabel(tr("图上选择", 'Plot selection')))
+
         form.addRow(selection_widget)
         form.addRow(self.selection_hint)
+        self.fit_view = QComboBox()
+        self.fit_view.addItem(tr("含拟合与选区", "Fit and ranges"), "fit")
+        self.fit_view.addItem(tr("仅实测曲线", "Measured curve"), "measured")
+        form.insertRow(0, tr("视图", "View"), self.fit_view)
+
         layout.addWidget(parameter_box)
         self.calculate_button = QPushButton(tr("按当前范围计算", 'Calculate selected ranges'))
         style_button(self.calculate_button, "primary", tr("按当前手动选择的阴极和阳极区间进行线性拟合", 'Fit the current cathodic and anodic ranges'))
-        layout.addWidget(self.calculate_button)
-        result_button = QPushButton(tr("查看拟合结果", 'View fit results'))
-        result_button.clicked.connect(lambda: self.tafel_tabs.setCurrentWidget(self.tafel_result_page))
-        layout.addWidget(result_button)
+        self.calculate_button.hide()  # The workbench header presents the current primary action.
         self.tafel_result_page = QWidget()
         result_layout = QVBoxLayout(self.tafel_result_page)
         result_layout.setContentsMargins(8, 10, 8, 8)
@@ -2959,7 +2996,9 @@ class TafelMainWindow(QMainWindow):
         controls_scroll.setWidgetResizable(True)
         controls_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         controls_scroll.setWidget(controls)
-        controls_scroll.setFixedWidth(int(tr("306", "370")))
+        controls_scroll.setFixedWidth(294)
+        from tafel_ui import add_inspector_toggle
+        add_inspector_toggle(self.tafel_tabs, controls_scroll)
 
         self.figure = Figure(constrained_layout=True)
         self.canvas = FigureCanvasQTAgg(self.figure)
@@ -2971,6 +3010,10 @@ class TafelMainWindow(QMainWindow):
         plot_layout.setSpacing(2)
         plot_layout.addWidget(self.plot_toolbar)
         plot_layout.addWidget(self.canvas, 1)
+        self.fit_summary = QLabel()
+        style_status(self.fit_summary, 'result')
+        self.fit_summary.setWordWrap(True)
+        plot_layout.addWidget(self.fit_summary)
         curve_layout.addWidget(plot_panel, 1)
         curve_layout.addWidget(controls_scroll)
         self.calculate_button.clicked.connect(self.calculate)
@@ -2996,7 +3039,19 @@ class TafelMainWindow(QMainWindow):
         )
         self.aurbach_workspace = AurbachWorkspace(self)
         self.long_cycle_workspace = LongCycleCEWorkspace(self)
+        from symmetric_workspace import SymmetricWorkspace
+        self.symmetric_workspace = SymmetricWorkspace(self)
+        self.symmetric_rate_workspace = SymmetricWorkspace(self, rate_performance=True)
+        from full_cell_workspace import FullCellWorkspace
+        self.full_workspaces = {"full_cycling": FullCellWorkspace(self), "full_rate": FullCellWorkspace(self, rate=True)}
         self.workbench = WorkbenchShell(self, tafel_page, self.aurbach_workspace, self.long_cycle_workspace)
+        for button, original in (
+            (self.aurbach_workspace.preview_button, self.aurbach_workspace.show_preview),
+            (self.long_cycle_workspace.preview_button, self.long_cycle_workspace._open_preview),
+            (self.long_cycle_workspace.profile_page.open_preview, self.long_cycle_workspace.profile_page._open_png),
+        ):
+            button.clicked.disconnect(original)
+            button.clicked.connect(self.workbench.show_origin_preview)
         self.setCentralWidget(self.workbench)
         self.aurbach_workspace.file_state_changed.connect(
             lambda path, status, outputs: self.workbench.record_file(path, "aurbach", status, outputs)
@@ -3004,7 +3059,39 @@ class TafelMainWindow(QMainWindow):
         self.long_cycle_workspace.file_state_changed.connect(
             lambda path, status, outputs: self.workbench.record_file(path, "long_ce", status, outputs)
         )
+        for method, workspace in (("symmetric_cycle", self.symmetric_workspace),
+                                  ("symmetric_rate", self.symmetric_rate_workspace), *self.full_workspaces.items()):
+            workspace.changed.connect(self.workbench.update_primary)
+            workspace.file_state_changed.connect(
+                lambda path, status, outputs, key=method: self.workbench.record_file(path, key, status, outputs)
+            )
+        self.tafel_plot_limits = {}
+        self.fit_view.currentIndexChanged.connect(self._redraw)
+        self.aurbach_workspace.tabs.currentChanged.connect(self.workbench.update_primary)
+        self.aurbach_workspace.availability_changed.connect(self.workbench.update_primary)
+        if hasattr(self.long_cycle_workspace, 'primary_action_changed'):
+            self.long_cycle_workspace.primary_action_changed.connect(self.workbench.update_primary)
         self._redraw()
+
+    def retranslate_language(self):
+        limits = self.axes.get_xlim(), self.axes.get_ylim()
+        if self.data is not None:
+            lines = self.source_label.text().splitlines()
+            for index, line in enumerate(lines):
+                if line.startswith(("Skipped rows: ", "跳过行：")):
+                    lines[index] = self.data.skipped_summary
+            self.source_label.setText("\n".join(lines))
+        if self.current_result is not None and self.data is not None:
+            previous = self.status_label.text()
+            result_text = self._result_status_text(self.current_result, self.data)
+            notice = tr("<br>自动选区仅供参考，请检查拟合范围和图形。", "<br>Automatic ranges are suggestions; review the fit and plot.")
+            if previous.endswith(("<br>自动选区仅供参考，请检查拟合范围和图形。", "<br>Automatic ranges are suggestions; review the fit and plot.")):
+                result_text += notice
+            self.status_label.setText(result_text)
+        self._redraw()
+        if self.data is not None:
+            self.axes.set_xlim(limits[0])
+            self.axes.set_ylim(limits[1])
 
     def show_tafel_export_settings(self) -> None:
         self.workbench.show_page("tafel")
@@ -3034,13 +3121,15 @@ class TafelMainWindow(QMainWindow):
 
     def _confirm_ndax_method(self, path: Path) -> str | None:
         long_cycle_label = tr("半电池长循环 CE", "Half-cell long-cycle CE")
-        options = (tr("请选择", "Select a method"), "Aurbach CE", long_cycle_label)
+        symmetric_label = tr("对称电池循环", "Symmetric cycling")
+        rate_label = tr("对称电池倍率性能", "Symmetric-cell rate performance")
+        options = (tr("请选择", "Select a method"), "Aurbach CE", long_cycle_label, symmetric_label, rate_label)
         selected, accepted = QInputDialog.getItem(
             self, tr("确认 NDAX 分析方式", "Confirm NDAX method"),
             tr("{name}\n请选择这一文件的测试方法。", "{name}\nChoose the test method for this file.").format(name=path.name),
             options, 0, False,
         )
-        return ({"Aurbach CE": "aurbach", long_cycle_label: "long_ce"}.get(selected)
+        return ({"Aurbach CE": "aurbach", long_cycle_label: "long_ce", symmetric_label: "symmetric_cycle", rate_label: "symmetric_rate"}.get(selected)
                 if accepted else None)
 
     def open_tafel_files(self) -> None:
@@ -3065,6 +3154,8 @@ class TafelMainWindow(QMainWindow):
         tafel_paths: list[Path] = []
         aurbach_paths: list[Path] = []
         long_cycle_paths: list[Path] = []
+        symmetric_paths: list[tuple[Path, str]] = []
+        full_paths = {"full_cycling": [], "full_rate": []}
         feedback = list(warnings)
         seen: set[str] = set()
         for candidate in paths:
@@ -3090,6 +3181,12 @@ class TafelMainWindow(QMainWindow):
                 tafel_paths.append(path)
             elif method is ImportMethod.AURBACH_CE:
                 aurbach_paths.append(path)
+            elif method in (ImportMethod.FULL_CYCLING, ImportMethod.FULL_RATE):
+                full_paths[method.value].append(path)
+            elif method is ImportMethod.SYMMETRIC:
+                symmetric_paths.append((path, "symmetric_cycle"))
+            elif method is ImportMethod.SYMMETRIC_RATE:
+                symmetric_paths.append((path, "symmetric_rate"))
             elif method is ImportMethod.LONG_CYCLE_CE:
                 long_cycle_paths.append(path)
             elif method is ImportMethod.CONFIRM_TAFEL:
@@ -3103,6 +3200,8 @@ class TafelMainWindow(QMainWindow):
                     aurbach_paths.append(path)
                 elif choice == "long_ce":
                     long_cycle_paths.append(path)
+                elif choice in ("symmetric_cycle", "symmetric_rate"):
+                    symmetric_paths.append((path, choice))
                 else:
                     self.workbench.record_file(path, "", "待确认")
             else:
@@ -3123,6 +3222,19 @@ class TafelMainWindow(QMainWindow):
                 self.statusBar().showMessage(tr("已登记 NDAX 文件，可从数据文件逐个进入 Aurbach CE。", 'NDAX files are listed in Data files; open them individually for Aurbach CE.'), 7000)
         if long_cycle_paths:
             self.open_long_cycle_ce(paths=long_cycle_paths)
+        if symmetric_paths:
+            batches = {"symmetric_cycle": [], "symmetric_rate": []}
+            for path, method in symmetric_paths:
+                self.workbench.record_file(path, method, None)
+                batches[method].append(path)
+            self.workbench.show_page(symmetric_paths[0][1])
+            self.symmetric_workspace.load_paths(batches["symmetric_cycle"])
+            self.symmetric_rate_workspace.load_paths(batches["symmetric_rate"])
+
+        for method, paths in full_paths.items():
+            if paths:
+                self.workbench.show_page(method)
+                self.full_workspaces[method].load_paths(paths)
 
     def sync_workbench_files(self) -> None:
         if self.batch_dialog is None:
@@ -3136,6 +3248,13 @@ class TafelMainWindow(QMainWindow):
         path = Path(path)
         if method == "aurbach":
             self.open_aurbach_ce(source=path)
+        elif method in self.full_workspaces:
+            self.workbench.show_page(method)
+            self.full_workspaces[method].load_paths([path])
+        elif method in ("symmetric_cycle", "symmetric_rate"):
+            workspace = self.symmetric_rate_workspace if method == "symmetric_rate" else self.symmetric_workspace
+            self.workbench.show_page(method)
+            workspace.load_paths([path])
         elif method == "long_ce":
             self.open_long_cycle_ce(paths=[path])
         elif method == "tafel":
@@ -3488,8 +3607,8 @@ class TafelMainWindow(QMainWindow):
         self.statusBar().showMessage(tr("项目已打开：{path}", "Project opened: {path}").format(path=Path(path)), 8000)
 
     def closeEvent(self, event: object) -> None:  # Qt event kept generic for compatibility.
-        if self.long_cycle_workspace.worker is not None:
-            self.show_error(tr("长循环 CE 正在处理，请等待完成后再关闭窗口。", 'Long-cycle CE is processing. Wait until it finishes before closing.'))
+        if any(workspace.worker is not None for workspace in (self.long_cycle_workspace, self.symmetric_workspace, self.symmetric_rate_workspace, *self.full_workspaces.values())):
+            self.show_error(tr("数据正在处理，请等待完成后再关闭窗口。", 'Data processing is in progress. Wait until it finishes before closing.'))
             event.ignore()  # type: ignore[union-attr]
             return
         if self.aurbach_workspace.worker is not None:
@@ -3784,23 +3903,18 @@ class TafelMainWindow(QMainWindow):
             self._mark_project_dirty()
             self._redraw()
         default = str(Path(self.current_source_path).with_suffix('.opju')) if self.current_source_path else Path(self.data.source_name).stem + '.opju'
-        suggested = Path(default)
-        serial = 1
-        while suggested.exists() or suggested.with_suffix('.png').exists():
-            suggested = Path(default).with_name(f"{Path(default).stem}_{serial}.opju")
-            serial += 1
-        path, _ = QFileDialog.getSaveFileName(self, tr("保存 Origin 项目", 'Save Origin project'), str(suggested), tr("Origin 项目 (*.opju)", 'Origin project (*.opju)'))
-        if not path:
+        key = self.current_source_path or self.data.source_name
+        choice = choose_origin_output(self, tr("保存 Origin 项目", 'Save Origin project'),
+                                      self._origin_export_paths.get(key, default))
+        if choice is None:
             return
-        destination = Path(path)
-        if destination.suffix.lower() != '.opju':
-            destination = destination.with_suffix('.opju')
-        if destination.exists() or destination.with_suffix('.png').exists():
-            self.show_error(tr("项目文件或同名 PNG 预览已存在，请选择一个新的文件名。", 'The project or companion PNG exists. Choose a new name.'))
-            return
+        destination, overwrite = choice
         self.origin_export_button.setEnabled(False)
+        self.workbench.update_primary()
         self.export_status_label.setText(tr("正在生成 Origin 项目和预览，请稍候…", 'Creating the Origin project and preview…'))
-        worker = OriginExportWorker(destination, self.data, result, self.area_input.value(), self.metadata.sample_name, self)
+        worker = OriginExportWorker(destination, self.data, result, self.area_input.value(), self.metadata.sample_name,
+                                    self, {view: limits for view, limits in self.tafel_plot_limits.items() if limits is not None},
+                                    overwrite=overwrite)
         self._origin_worker = worker
         self._origin_source_path = self.current_source_path
         worker.succeeded.connect(self._origin_export_succeeded)
@@ -3810,6 +3924,8 @@ class TafelMainWindow(QMainWindow):
 
     def _origin_export_succeeded(self, project: str, preview: str) -> None:
         same_result = self._origin_matches_current()
+        if self._origin_worker is not None:
+            self._origin_export_paths[self._origin_source_path or self._origin_worker.data.source_name] = Path(project)
         if self._origin_source_path:
             self.workbench.record_file(
                 self._origin_source_path, "tafel", "已导出" if same_result else None,
@@ -3819,49 +3935,11 @@ class TafelMainWindow(QMainWindow):
             self.statusBar().showMessage(tr("之前的 Tafel 结果已导出，可在数据文件页查看。", 'The previous Tafel result was exported; see Data files.'), 7000)
             return
         self.export_status_label.setText(tr("Origin 导出成功：\n{project}\n预览：{preview}", "Origin export succeeded:\n{project}\nPreview: {preview}").format(project=project, preview=preview))
-        pixmap = QPixmap(preview)
-        if pixmap.isNull():
-            self.show_error(tr("项目已保存，但无法打开预览图片：{path}", "Project saved, but the preview could not be opened: {path}").format(path=preview))
+        self._tafel_preview = self.current_result, Path(preview)
+        if self.workbench.current_page == 'tafel':
+            self.workbench.preview_toggle.setChecked(True)
+            self.workbench._toggle_preview()
             return
-        dialog = QDialog(self)
-        dialog.setWindowTitle(tr("Origin 双图预览", 'Origin two-panel preview'))
-        screen = QApplication.primaryScreen()
-        bounds = screen.availableGeometry() if screen is not None else None
-        width = min(1440, int(bounds.width() * 0.9)) if bounds is not None else 1200
-        height = min(800, int(bounds.height() * 0.9)) if bounds is not None else 700
-        dialog.resize(width, height)
-        layout = QVBoxLayout(dialog)
-        note = QLabel(tr("并排预览原始曲线与拟合结果；请检查数据、选区和结果。导出图片保持原始分辨率。", 'Review the measured curve, fit ranges and results. The exported image retains its original resolution.'))
-        note.setWordWrap(True)
-        layout.addWidget(note)
-        buttons = QHBoxLayout()
-        fit_button = QPushButton(tr("适合窗口", 'Fit window'))
-        actual_button = QPushButton(tr("原始尺寸", 'Actual size'))
-        buttons.addWidget(fit_button)
-        buttons.addWidget(actual_button)
-        buttons.addStretch(1)
-        layout.addLayout(buttons)
-        scroll = QScrollArea(dialog)
-        label = QLabel(scroll)
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        scroll.setWidget(label)
-        layout.addWidget(scroll, 1)
-
-        def show_fitted() -> None:
-            size = scroll.viewport().size()
-            label.setPixmap(pixmap.scaled(size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-            label.adjustSize()
-
-        def show_actual() -> None:
-            label.setPixmap(pixmap)
-            label.adjustSize()
-
-        fit_button.clicked.connect(show_fitted)
-        actual_button.clicked.connect(show_actual)
-        # Before the dialog is shown, the viewport has not been laid out yet.
-        label.setPixmap(pixmap.scaled(max(1, width - 50), max(1, height - 150), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        label.adjustSize()
-        dialog.exec()
 
     def _origin_export_failed(self, message: str) -> None:
         if self._origin_matches_current():
@@ -3877,6 +3955,7 @@ class TafelMainWindow(QMainWindow):
 
     def _origin_export_finished(self) -> None:
         self.origin_export_button.setEnabled(True)
+        self.workbench.update_primary()
         worker = self._origin_worker
         self._origin_worker = None
         self._origin_source_path = None
@@ -3968,6 +4047,7 @@ class TafelMainWindow(QMainWindow):
         self._redraw()
 
     def _redraw(self) -> None:
+        self.canvas.plot_limits = self.tafel_plot_limits.get(self.fit_view.currentData())
         self.axes.clear()
         if _HAS_CJK_FONT:
             self.axes.set_xlabel(tr("电位 E (V)", "Potential E (V)"))
@@ -3977,7 +4057,17 @@ class TafelMainWindow(QMainWindow):
             self.axes.set_xlabel("Potential E (V)")
             self.axes.set_ylabel(PLOT_LOG_CURRENT_DENSITY_LABEL)
             raw_label, cathodic_label, anodic_label, cross_label = "Data (acquisition order)", "Cathodic fit/extrapolation", "Anodic fit/extrapolation", PLOT_INTERSECTION_LABEL
-        self.axes.grid(True, alpha=0.25)
+        self.axes.spines[['top', 'right']].set_visible(False)
+        self.axes.grid(True, axis='y', color='#dce6e1', linewidth=0.7)
+        show_fit = self.fit_view.currentData() == 'fit'
+        self.fit_summary.setVisible(self.current_result is not None)
+        if self.current_result is not None:
+            self.fit_summary.setText(
+                f"E<sub>corr</sub>　{self.current_result.equilibrium_potential_v:.5g} V"
+                f"　　 i<sub>corr</sub>　{self.current_result.j0_ma_cm2:.4g} mA cm<sup>−2</sup>"
+            )
+        if hasattr(self, 'workbench'):
+            self.workbench.update_primary()
         if self.data is not None:
             try:
                 log_j = calculate_log_current_density(self.data, self.area_input.value())
@@ -3986,9 +4076,10 @@ class TafelMainWindow(QMainWindow):
             if log_j is not None:
                 self.axes.scatter(self.data.potentials_v, log_j, s=18, color="#2c7fb8", label=raw_label)
             cathodic_range, anodic_range = self._ranges()
-            self.axes.axvspan(*cathodic_range, color="#d95f0e", alpha=0.08)
-            self.axes.axvspan(*anodic_range, color="#1b9e77", alpha=0.08)
-        if self.current_result is not None:
+            if show_fit:
+                self.axes.axvspan(*cathodic_range, color="#b16d47", alpha=0.08)
+                self.axes.axvspan(*anodic_range, color="#27776c", alpha=0.08)
+        if self.current_result is not None and show_fit:
             result = self.current_result
             for fit, color, label in (
                 (result.cathodic, "#d95f0e", cathodic_label),
@@ -4017,11 +4108,22 @@ def main(argv: list[str] | None = None) -> int:
             from NewareNDA import read as read_neware_file
             from aurbach_ce import DEFAULT_TEMPLATE
             from aurbach_gui import AurbachDialog
+            from cycle_profiles_origin import DEFAULT_TEMPLATE as CYCLE_PROFILE_TEMPLATE
             from long_cycle_ce_origin import DEFAULT_TEMPLATE as LONG_CE_TEMPLATE
 
             app = QApplication.instance() or QApplication([])
             app.setWindowIcon(_app_icon())
             window = TafelMainWindow()
+            from PyQt6.QtCore import QSettings
+            from i18n import set_language
+            with tempfile.TemporaryDirectory() as language_dir:
+                preference = QSettings(str(Path(language_dir) / "language.ini"), QSettings.Format.IniFormat)
+                for code, title in (("en", "Workbench"), ("zh_CN", "工作台")):
+                    if not set_language(code, app=app, settings=preference) or window.workbench.top_title.text() != title:
+                        return 1
+            if any(not (_resource_directory() / "design" / "Controls" / name).is_file()
+                   for name in ("up.svg", "down.svg", "check.svg")):
+                return 1
             battery_dialog = AurbachDialog(window)
             if (
                 window.windowTitle() != APP_NAME
@@ -4031,10 +4133,14 @@ def main(argv: list[str] | None = None) -> int:
                 or not callable(read_neware_file)
                 or not DEFAULT_TEMPLATE.is_file()
                 or not LONG_CE_TEMPLATE.is_file()
+                or not CYCLE_PROFILE_TEMPLATE.is_file()
                 or window.aurbach_workspace.tabs.count() != 3
-                or window.long_cycle_workspace.tabs.count() != 2
+                or window.long_cycle_workspace.tabs.count() != 3
                 or not battery_dialog.run_button.isEnabled()
             ):
+                return 1
+            window.workbench.show_page("cycle_profiles")
+            if window.long_cycle_workspace.tabs.currentWidget() is not window.long_cycle_workspace.profile_page:
                 return 1
             battery_dialog.close()
             window.show_error = lambda message: (_ for _ in ()).throw(TafelError(message))

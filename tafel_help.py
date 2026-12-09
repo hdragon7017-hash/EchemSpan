@@ -10,20 +10,28 @@ APP_VERSION = "1.0.0"
 def quick_start_html() -> str:
     return tr(f"""
 <h2>{APP_NAME} · 快速开始</h2>
-<p>在工作台点击「导入数据」或拖入本地文件。程序按文件名和格式推荐 Tafel、Aurbach CE 或半电池长循环 CE，无法确认时会提示选择。也可以按实验体系浏览或点「手动选择方法」。数据文件页可查原始路径和导出记录，绘图模板页可打开各方法的导出设置。</p>
+<p>在工作台直接选择分析方法，或点击「导入数据」并选择文件。也可以拖入本地文件或从首页按电池体系浏览。数据文件页可查原始路径和导出记录，绘图模板页可打开导出设置。</p>
 <p><b>Tafel 单文件分析</b></p>
 <ol>
   <li>从工作台导入一个 CHI TXT/CSV，或打开 Tafel 工作区后选择文件。</li>
   <li>确认电极面积、阴极和阳极的手动电位区间。数值框滚轮不会改动参数；可点击输入框后键入数值或使用旁边箭头。纵轴始终按 <code>log10(abs(I)×1000/S)</code> 计算。</li>
   <li>可点“框选阴极”或“框选阳极”后在图上拖动；至少覆盖 3 个不同电位点。Esc 或“取消框选”不改参数。</li>
-  <li>点击“按当前范围计算”。区间、面积或文件改变后，旧拟合会过期，需重新计算。</li>
+  <li>点击右上角“计算拟合”。区间、面积或文件改变后，旧拟合会过期，需重新计算。</li>
 </ol>
 <p><b>Origin 工程</b></p>
 <p>导入单个文件、确认面积后，点击“拟合并导出 Origin…”。已有有效拟合时沿用选区。尚未计算时自动推荐区间并拟合。保存后生成可编辑的 OPJU 和同名 PNG 组合预览：工程含测量曲线图与拟合结果图，拟合图包含两段拟合线、交点及电流密度标注：选区内实际测量数据以灰线显示，每隔五点显示空心标记，全部选区数据保存在 FitObservations 工作表。拟合选区内为实线，向交点外推的部分为同色虚线；图中文字默认使用 Times New Roman。预览可选择适合窗口或原始尺寸。此功能需要本机安装 Origin。</p>
 <p><b>Aurbach CE</b></p>
-<p>选择锂铜半电池 .ndax 文件，在 Aurbach CE 工作区可先分析并绘图，再查看结果，也可直接点击「处理并导出 Origin」。工程含归零后的总时间–电压曲线、平均库仑效率和工步明细，并附 PNG 预览。可使用内置论文样式或选择 .otpu 模板。文件的实验工步须与支持的 Aurbach CE 协议吻合。</p>
+<p>选择锂铜半电池 .ndax 文件，导入后自动显示曲线与平均 CE，可在「结果」核对工步并从右上角导出 Origin。工程含归零后的总时间–电压曲线、平均库仑效率和工步明细，并附 PNG 预览。可使用内置论文样式或选择 .otpu 模板。文件的实验工步须与支持的 Aurbach CE 协议吻合。</p>
 <p><b>半电池长循环 CE</b></p>
-<p>导入多份 NDAX 或蓝电 CSV/XLSX 循环汇总表，逐样品核对活化和展示范围，可手填活化圈数、指定最佳样品及调整展示末圈。导出含论文选段图、完整图和审计工作表的 Origin 工程与 PNG。原生 CEX 请先从蓝电软件导出循环汇总表。</p>
+<p>导入多份 NDAX、蓝电 CEX 或 CSV/XLSX 循环汇总表，逐样品核对活化和展示范围，可手填活化圈数、指定最佳样品及调整展示末圈。导出含论文选段图、完整图和审计工作表的 Origin 工程与 PNG。未适配版本的 CEX 可先用蓝电软件导出循环汇总表。</p>
+<p><b>逐圈充放电</b></p>
+<p>进入「逐圈充放电」并选择新威 NDAX 或蓝电 CEX 样品。在本页输入极片直径并查看计算面积，容量按面积归一化，充电和放电分别从零起画。默认自动选择活化后首圈及分散的代表圈，末圈尽量对准持续衰减起点。选「手动指定」可输入一个或多个正式圈号，留空时自动选圈。支持导出可编辑 Origin 工程和 PNG。</p>
+<p><b>半电池过电位</b></p>
+<p>在「逐圈充放电 → 过电位」查看沉积、剥离与成核结果，双击一行可定位对应实测曲线。</p>
+<p><b>对称电池</b></p>
+<p>「循环与极化」和「倍率性能」均可多选 NDAX 或 CEX。各样品从首个正式恒流工步开始计时，可查看时间–电压、逐圈极化和样品统计，也可设定 X/Y 范围后导出。</p>
+<p><b>全电池</b></p>
+<p>「长循环」绘制放电比容量和库仑效率，「倍率性能」绘制放电比容量散点。可核对活性质量与活化圈数。在「充放电曲线」可手填正式圈号，留空时按各测试的默认规则选圈。</p>
 <p><b>批量分析</b></p>
 <p>选择多个文件或一个文件夹会进入批量工作区。公共参数先只填入输入框；必须明确点击“应用公共参数到全部行”才会改动各样品。选中行的图上框选先进入草稿，保存后才会使该行结果过期。</p>
 <p><b>项目、导出与模板</b></p>
@@ -35,7 +43,7 @@ def quick_start_html() -> str:
 <p>方法说明文件：<a href="TREND_METHODS.md">TREND_METHODS.md</a>（可选择并复制；本窗口不会自动打开网页、发送信息或执行链接）。</p>
 """, f"""
 <h2>{APP_NAME} · Quick Start</h2>
-<p>Choose Import Data or drop local files into the workbench. The app suggests Tafel, Aurbach CE, or Half-Cell Long-Cycle CE from the file name and format. You can also browse by cell type or choose a method manually. Data Files shows source paths and exports. Plot Templates opens the export settings for each method.</p>
+<p>Choose Import Data or drop local files into the workbench. The app suggests a method from the file name and format. You can also browse by cell type or choose a method manually. Data Files shows source paths and exports. Plot Templates opens the export settings for each method.</p>
 <p><b>Single-file Tafel analysis</b></p>
 <ol>
   <li>Import a CHI TXT/CSV file or open it from the Tafel workspace.</li>
@@ -46,9 +54,17 @@ def quick_start_html() -> str:
 <p><b>Origin projects</b></p>
 <p>Confirm the electrode area, then choose Fit and Export to Origin. The app uses a current fit if available and otherwise suggests fitting ranges. The editable OPJU contains a measured curve and a separate fit graph. In the fit graph, the selected observations appear in gray with open markers every five points. Solid lines show the fitted ranges and dashed lines extend them to the intersection. The workbook stores the selected observations in FitObservations. A PNG is exported alongside the project. Export requires Origin on this computer.</p>
 <p><b>Aurbach CE</b></p>
-<p>Open a Li–Cu half-cell NDAX file that matches the supported Aurbach protocol. Analyze the test to review the result, then export the time–voltage curve, average coulombic efficiency, and step audit. You can use the built-in thesis style or supply an Origin OTPU template.</p>
+<p>Open a Li–Cu half-cell NDAX file that matches the supported Aurbach protocol. The curve and average coulombic efficiency appear automatically. Review the step audit in Results or export the Origin project. You can use the built-in thesis style or supply an Origin OTPU template.</p>
 <p><b>Half-cell long-cycle CE</b></p>
-<p>Import NDAX files or Land CSV/XLSX cycle summaries. Review the formation cycles and plot range for each sample, choose the best sample for the suggested plotting range, and adjust the last displayed cycle if needed. The OPJU contains the publication plot, full-cycle plot, and audit tables. Export native CEX files to a cycle summary in the Land software before importing.</p>
+<p>Import NDAX, LAND CEX or CSV/XLSX cycle summaries. Review the formation cycles and plot range for each sample, choose the best sample for the suggested plotting range, and adjust the last displayed cycle if needed. The OPJU contains the publication plot, full-cycle plot, and audit tables. For unsupported CEX versions, export a cycle summary in the LAND software.</p>
+<p><b>Cycle profiles</b></p>
+<p>Open Cycle profiles and choose a Neware NDAX or LAND CEX sample. Enter its electrode diameter to see the calculated area. Each charge and discharge branch starts at zero and is normalized by area. Automatic selection includes the first formal cycle and evenly spaced later cycles, ending near the onset of sustained decline when available. Choose Manual to enter one or more formal cycle numbers. An empty list uses automatic selection. Export to an editable Origin project and PNG.</p>
+<p><b>Half-cell overpotential</b></p>
+<p>Open Overpotential under Cycle profiles to review plating, stripping, and nucleation results. Double-click a row to locate its measured curve.</p>
+<p><b>Symmetric cells</b></p>
+<p>Import one or more NDAX or CEX files in Cycling and polarization or Rate performance. Each sample starts at its first formal constant-current step. Review time–voltage curves, cycle polarization, and sample statistics, then set X/Y ranges before exporting.</p>
+<p><b>Full cells</b></p>
+<p>Cycling plots discharge specific capacity and coulombic efficiency. Rate performance plots discharge specific capacity as a scatter chart. Review the active mass and formation count, and enter formal cycle numbers in Voltage profiles to override automatic selection.</p>
 <p><b>Batch analysis</b></p>
 <p>Select multiple files or a folder. Apply common parameters explicitly to update every sample. Ranges selected on a sample’s preview remain a draft until saved.</p>
 <p><b>Projects, exports, and templates</b></p>
@@ -77,6 +93,7 @@ def about_html() -> str:
   <li>统一工作台、原生分析工作区、数据文件与绘图模板入口。</li>
   <li>半电池长循环 CE 活化识别与多样品散点图导出。</li>
   <li>锂铜半电池 Aurbach CE 工步核对、平均库仑效率计算及时间–电压图导出。</li>
+  <li>半电池过电位、锂对称电池循环与倍率、全电池长循环与倍率分析。</li>
 </ul>
 <p>软件不会自动联网检查、下载或安装更新。有关使用边界、导出和项目恢复，请阅读“快速开始”。</p>
 <p>验证覆盖真实 CHI604E 样本及锂铜半电池 NDAX 样本的 Origin 工程导出。</p>
@@ -89,7 +106,8 @@ def about_html() -> str:
   <li>Batch analysis, descriptive comparisons, and publication-quality image export.</li>
   <li>Project snapshots, experimental metadata, parameter templates, and Excel exports.</li>
   <li>Editable Origin projects and PNG previews for Tafel, Aurbach CE, and half-cell long-cycle CE.</li>
-  <li>File-based method suggestions for CHI and Neware data.</li>
+  <li>Half-cell overpotential, symmetric-cell cycling and rate performance, and full-cell cycling and rate performance.</li>
+  <li>File-based method suggestions for CHI, Neware, and LAND data.</li>
   <li>English and Simplified Chinese interface and help.</li>
 </ul>
 <p>See Quick Start for supported inputs, export options, and project recovery.</p>

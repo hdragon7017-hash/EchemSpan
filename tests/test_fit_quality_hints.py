@@ -119,6 +119,10 @@ class FitQualityGuiTests(unittest.TestCase):
         window.workbench.show_page("tafel")
         window.show()
         self.app.processEvents()
+        parameters_toggle = window.tafel_tabs.cornerWidget()
+        parameters_toggle.click()
+        self.app.processEvents()
+        self.assertTrue(window.range_selection_widget.parentWidget().isVisible())
         self.assertGreaterEqual(window.range_selection_widget.height(), 36)
         self.assertTrue(all(button.height() >= 30 for button in (
             window.select_cathodic_button, window.select_anodic_button, window.cancel_selection_button,

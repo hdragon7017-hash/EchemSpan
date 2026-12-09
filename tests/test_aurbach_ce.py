@@ -2,11 +2,12 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
 
-from aurbach_ce import AurbachError, ProgramStep, process_ndax
+from aurbach_ce import AurbachError, ProgramStep, _read_program, process_ndax
 
 
 class AurbachComputationTest(unittest.TestCase):
@@ -59,6 +60,18 @@ class AurbachComputationTest(unittest.TestCase):
             "NewareNDA.read", return_value=self.frame
         ):
             return process_ndax(self.source)
+
+    def test_reads_chinese_step_xml_in_neware_encodings(self):
+        xml = ('<root><config><Step_Info><Step Step_ID="1" Step_Type="4">'
+               '<Name>初始搁置</Name></Step></Step_Info></config></root>')
+        cases = (("GBK", "gbk"), (None, "gbk"), ("GB18030", "gb18030"),
+                 ("UTF-16", "utf-16"), ("UTF-8", "utf-8"))
+        for declaration, codec in cases:
+            with self.subTest(declaration=declaration, codec=codec):
+                header = f'<?xml version="1.0" encoding="{declaration}"?>' if declaration else ""
+                with ZipFile(self.source, "w") as archive:
+                    archive.writestr("Step.xml", (header + xml).encode(codec))
+                self.assertEqual(_read_program(self.source), [ProgramStep(1, 4, None, None, None, None, None)])
 
     def test_only_leading_rest_is_removed_and_nominal_capacity_is_used(self) -> None:
         result = self._process()

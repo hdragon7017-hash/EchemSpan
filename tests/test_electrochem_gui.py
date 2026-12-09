@@ -25,6 +25,8 @@ class ElectrochemImportGuiTests(unittest.TestCase):
         self.root = Path(directory.name)
         self.window = TafelMainWindow()
         self.addCleanup(self.window.close)
+        # Routing fixtures contain empty files. The workspace tests exercise parsing and drawing.
+        self.start_analysis = self.enterContext(patch.object(self.window.aurbach_workspace, "start_analysis"))
         self.assertEqual(self.window.windowTitle(), "EchemSpan")
         self.assertEqual(self.window.workbench.current_page, "home")
 
@@ -42,6 +44,7 @@ class ElectrochemImportGuiTests(unittest.TestCase):
         with patch("tafel_analyzer.QFileDialog.getOpenFileNames", return_value=selection):
             self.window.import_menu.actions()[0].trigger()
         self.assertEqual(Path(self.window.current_source_path), tafel)
+        self.start_analysis.assert_called_once_with()
         self.assertIsNone(self.window.batch_dialog)
         self.assertEqual(self.window.workbench.current_page, "aurbach")
         self.assertEqual(Path(self.window.aurbach_workspace.source_input.text()), ndax.resolve())

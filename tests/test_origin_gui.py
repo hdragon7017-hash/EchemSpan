@@ -95,25 +95,19 @@ class AutomaticOriginTests(unittest.TestCase):
         window.close()
 
 
-    def test_combined_preview_fits_screen_and_can_show_original(self):
+    def test_combined_preview_opens_inside_current_workspace(self):
         window = TafelMainWindow()
         original = QPixmap(2800, 1200)
         original.fill(Qt.GlobalColor.white)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'combined.png'
             self.assertTrue(original.save(str(path)))
-            observed = {}
-            def inspect_dialog(dialog):
-                image = dialog.findChild(QScrollArea).widget()
-                observed['initial'] = image.pixmap().size()
-                button = next(button for button in dialog.findChildren(QPushButton) if button.text() == '原始尺寸')
-                button.click()
-                observed['actual'] = image.pixmap().size()
-                return 0
-            with patch.object(QDialog, 'exec', inspect_dialog):
-                window._origin_export_succeeded('sample.opju', str(path))
-            self.assertLess(observed['initial'].width(), 2800)
-            self.assertEqual((observed['actual'].width(), observed['actual'].height()), (2800, 1200))
+            window.workbench.show_page('tafel')
+            window._origin_export_succeeded('sample.opju', str(path))
+            self.assertIs(window.workbench.stack.currentWidget(), window.workbench.preview)
+            self.assertEqual(window._tafel_preview[1], path)
+            window.workbench.back.click()
+            self.assertIs(window.workbench.stack.currentWidget(), window.workbench._pages['tafel'])
         window.close()
 
 

@@ -11,7 +11,9 @@ import os
 from pathlib import Path
 from typing import Iterable
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QByteArray, QSize, Qt
+from PyQt6.QtGui import QIcon, QPainter, QPixmap
+from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
     QApplication, QAbstractItemView, QFrame, QGridLayout, QHBoxLayout,
     QHeaderView, QLabel, QMenu, QPushButton, QScrollArea, QStackedWidget,
@@ -19,30 +21,90 @@ from PyQt6.QtWidgets import (
 )
 
 
-def _systems():
+# Vector glyphs remain crisp at desktop scaling levels and in the compact rail.
+_GLYPHS = {
+    'home': 'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',
+    'files': 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+    'templates': 'M4 4h16v16H4z M4 9h16 M10 9v11',
+    'tafel': 'M3 6l9 11 9-10 M7 10l5 7 5-7',
+    'aurbach': 'M2 10l2.5 7 2.5-11 2.5 10 2.5-9 2.5 9 2.5-8 2.5 6 2.5-9',
+    'long_ce': 'M2 7l3-2 3 1 3-1 3 1 3 1 2 4 3 7',
+    'cycle_profiles': 'M2 18c3-5 13-2 19-11 M2 12c3-5 12-1 18-9',
+    'symmetric': 'M2 12h2l1.6-5.5 2.4 11 2.4-11 2.4 11 2.4-11 1.6 5.5H22',
+    'full': 'M3 7h15a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z M22 10v4 M7 10v4 M11 10v4',
+    'import': 'M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4',
+    'upload': 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12',
+    'back': 'M19 12H5 M12 19l-7-7 7-7',
+    'axes': 'M4 4v16h16 M8 14h9 M8 9h5',
+    'preview': 'M4 4h16v16H4z M8.5 9.5a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z M20 15l-5-5-9 10',
+}
+
+_METHOD_TILE_PALETTE = {
+    'tafel': ('#6D28D9', '#F3EEFE'),
+    'aurbach': ('#C35B32', '#FDF0EB'),
+    'long_ce': ('#1D5BD6', '#EBF2FF'),
+    'cycle_profiles': ('#0F6E6E', '#E8F4F4'),
+    'symmetric_cycle': ('#1E4E5F', '#EAF3F6'),
+}
+
+
+def _glyph_pixmap(name, color, tile=False, tile_bg='#E8F4F4'):
+    path = _GLYPHS[name]
+    backing = f'<rect x="1" y="1" width="30" height="30" rx="8" fill="{tile_bg}"/>' if tile else ''
+    viewbox = '0 0 32 32' if tile else '0 0 24 24'
+    transform = ' transform="translate(4 4)"' if tile else ''
+    drawing = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}">{backing}'
+        f'<path{transform} d="{path}" stroke="{color}" stroke-width="1.75" fill="none" '
+        'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    )
+    pixmap = QPixmap(96, 96)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    QSvgRenderer(QByteArray(drawing.encode())).render(painter)
+    painter.end()
+    return pixmap
+
+
+def _glyph(name, color, tile=False, tile_bg='#E8F4F4', active_color=None):
+    icon = QIcon(_glyph_pixmap(name, color, tile=tile, tile_bg=tile_bg))
+    if active_color:
+        active_pm = _glyph_pixmap(name, active_color, tile=tile, tile_bg=tile_bg)
+        icon.addPixmap(active_pm, QIcon.Mode.Normal, QIcon.State.On)
+        icon.addPixmap(active_pm, QIcon.Mode.Active, QIcon.State.On)
+    return icon
+
+
+def _analysis_methods():
+    return (
+        ('Tafel', 'CHI TXT / CSV', tr('极化曲线拟合', 'Polarization fit'), 'tafel'),
+        ('Aurbach CE', 'Neware NDAX', tr('时间–电压与平均 CE', 'Time–voltage and average CE'), 'aurbach'),
+        (tr('长循环 CE', 'Long-cycle CE'), tr('NDAX／CEX／循环汇总表', 'NDAX / CEX / cycle summary'),
+         tr('循环号–CE 散点图', 'Cycle–CE scatter'), 'long_ce'),
+        (tr('逐圈充放电', 'Cycle profiles'), 'NDAX / CEX',
+         tr('电压–面容量曲线', 'Voltage–areal capacity'), 'cycle_profiles'),
+    )
+
+
+def _systems(methods):
     return {
-        'half': (tr('半电池', 'Half-cell'), tr('锂铜半电池 CE、充放电与界面分析', 'Li–Cu efficiency, charge/discharge and interface analysis'), (
-            ('Aurbach CE', 'Neware NDAX', tr('总时间–电压曲线', 'Total time–voltage curve'), 'aurbach'),
-            ('Tafel', 'CHI TXT / CSV', tr('实测曲线与拟合交点图', 'Measured curve and fitted intersection'), 'tafel'),
-            (tr('半电池长循环 CE', 'Half-cell long-cycle CE'), tr('NDAX／循环汇总表', 'NDAX / cycle summary'), tr('循环号–库仑效率散点图', 'Cycle number–coulombic efficiency scatter plot'), 'long_ce'),
-            (tr('充放电曲线', 'Charge/discharge curves'), tr('格式适配待定', 'Format support planned'), tr('电压–容量曲线', 'Voltage–capacity curves'), ''),
-            (tr('成核过电位', 'Nucleation overpotential'), tr('格式适配待定', 'Format support planned'), tr('沉积初期电位与成核过电位', 'Initial plating potential and nucleation overpotential'), ''),
-            (tr('阻抗 EIS / Rct', 'EIS / Rct'), tr('格式适配待定', 'Format support planned'), tr('Nyquist 图及界面阻抗', 'Nyquist plot and interfacial resistance'), ''),
-            (tr('CV / ECSA 与活化过程', 'CV / ECSA and activation'), tr('格式适配待定', 'Format support planned'), tr('伏安曲线与面积分析', 'Voltammetry and surface area analysis'), ''),
+        'half': (tr('半电池', 'Half-cell'), (
+            *methods,
+            (tr('成核过电位', 'Nucleation overpotential'), '', tr('沉积初期电位与成核过电位', 'Initial plating potential and nucleation overpotential'), ''),
+            (tr('阻抗 EIS / Rct', 'EIS / Rct'), '', tr('Nyquist 图及界面阻抗', 'Nyquist plot and interfacial resistance'), ''),
+            (tr('CV / ECSA 与活化过程', 'CV / ECSA and activation'), '', tr('伏安曲线与面积分析', 'Voltammetry and surface area analysis'), ''),
         )),
-        'symmetric': (tr('对称电池', 'Symmetric cell'), tr('沉积／剥离循环、极化与倍率响应', 'Plating/stripping cycles, polarization and rate response'), (
-            (tr('循环与极化', 'Cycling and polarization'), tr('格式适配待定', 'Format support planned'), tr('总时间–电压与极化对比', 'Time–voltage and polarization'), ''),
-            (tr('倍率性能', 'Rate performance'), tr('格式适配待定', 'Format support planned'), tr('分电流密度的电压响应', 'Voltage response at each current density'), ''),
+        'symmetric': (tr('对称电池', 'Symmetric cell'), (
+            (tr('循环与极化', 'Cycling and polarization'), 'NDAX / CEX', tr('循环时间–电压', 'Cycling time–voltage'), 'symmetric_cycle'),
+            (tr('倍率性能', 'Rate performance'), 'NDAX / CEX', tr('倍率测试时间–电压', 'Rate-test time–voltage'), 'symmetric_rate'),
         )),
-        'full': (tr('全电池', 'Full cell'), tr('循环寿命、倍率与阻抗', 'Cycle life, rate performance and impedance'), (
-            (tr('循环寿命与充放电', 'Cycle life and charge/discharge'), tr('格式适配待定', 'Format support planned'), tr('循环容量与充放电曲线', 'Capacity and charge/discharge curves'), ''),
-            (tr('倍率性能', 'Rate performance'), tr('格式适配待定', 'Format support planned'), tr('倍率–比容量与分段对比', 'Rate-specific capacity and segment comparison'), ''),
-            (tr('阻抗 EIS', 'EIS'), tr('格式适配待定', 'Format support planned'), tr('Nyquist 图及拟合参数', 'Nyquist plot and fit parameters'), ''),
-            (tr('循环伏安 CV', 'Cyclic voltammetry (CV)'), tr('格式适配待定', 'Format support planned'), tr('电流–电位曲线', 'Current–potential curve'), ''),
+        'full': (tr('全电池', 'Full cell'), (
+            (tr('长循环', 'Long cycling'), 'NDAX / CEX', tr('放电比容量与库仑效率', 'Discharge capacity and Coulombic efficiency'), 'full_cycling'),
+            (tr('倍率性能', 'Rate performance'), 'NDAX / CEX', tr('循环号–放电比容量', 'Cycle number–discharge capacity'), 'full_rate'),
+            (tr('阻抗 EIS', 'EIS'), '', tr('Nyquist 图及拟合参数', 'Nyquist plot and fit parameters'), ''),
+            (tr('循环伏安 CV', 'Cyclic voltammetry (CV)'), '', tr('电流–电位曲线', 'Current–potential curve'), ''),
         )),
-        'common': (tr('通用方法', 'General methods'), tr('按测量方法进入分析', 'Browse by measurement method'), (
-            ('Tafel', 'CHI TXT / CSV', tr('实测曲线与拟合交点图', 'Measured curve and fitted intersection'), 'tafel'),
-        )),
+        'common': (tr('通用方法', 'General methods'), (methods[0],)),
     }
 
 def _nav():
@@ -53,7 +115,10 @@ def _nav():
 def _titles(systems):
     return {'home': tr('工作台', 'Workbench'), 'files': tr('数据文件', 'Data files'), 'templates': tr('绘图模板', 'Plot templates'),
                **{key: value[0] for key, value in systems.items()},
-               'tafel': 'Tafel', 'aurbach': 'Aurbach CE', 'long_ce': tr('半电池长循环 CE', 'Half-cell long-cycle CE')}
+               'tafel': 'Tafel', 'aurbach': 'Aurbach CE', 'symmetric_cycle': tr('锂｜锂对称循环', 'Li–Li cycling'), 'long_ce': tr('半电池长循环 CE', 'Half-cell long-cycle CE'),
+               'symmetric_rate': tr('对称电池倍率性能', 'Symmetric-cell rate performance'),
+               'full_cycling': tr('全电池长循环', 'Full-cell cycling'),
+               'full_rate': tr('全电池倍率性能', 'Full-cell rate performance')}
 
 def _display_status(status: str) -> str:
     labels = {
@@ -85,14 +150,24 @@ class WorkbenchShell(QWidget):
         self.records: list[dict] = []
         self._record_rows: dict[str, int] = {}
         self._syncing_files = False
+        self._compact_workspace: bool | None = None
+        self._inspector_visibility_before_compact: dict[int, bool] = {}
         self._nav_buttons: dict[str, QPushButton] = {}
         self._pages: dict[str, QWidget] = {}
+        self.history = []
+        self.route = 'home'
         self._detail_origin = 'half'
-        self._systems = _systems()
+        self._methods = _analysis_methods()
+        self._systems = _systems(self._methods)
         self._nav = _nav()
         self._titles = _titles(self._systems)
         self._build(tafel_page, aurbach_page, long_ce_page)
+        self._apply_compact_workspace()
         self.show_page('home')
+
+    def minimumSizeHint(self) -> QSize:
+        """Let the adaptive canvas, not an off-screen page, set the window floor."""
+        return QSize(720, 520)
 
     @staticmethod
     def _label(text: str, role: str = '') -> QLabel:
@@ -125,61 +200,152 @@ class WorkbenchShell(QWidget):
         return scroll
 
     def _build(self, tafel_page: QWidget, aurbach_page: QWidget, long_ce_page: QWidget) -> None:
-        self.setStyleSheet('''
-            QWidget#WorkbenchShell { background: #f2f5f9; color: #142b48; font-family: "Microsoft YaHei"; font-size: 13px; }
-            QWidget#workbenchContent { background: #f2f5f9; }
-            QFrame#sidebar { background: #122844; }
-            QLabel#brand { color: white; font-size: 15px; font-weight: 700; }
-            QLabel#sidebarSection { color: #9bb3ce; font-size: 11px; }
-            QPushButton#navButton { color: #e6eef8; text-align: left; border: 0; border-radius: 6px; padding: 10px 12px; background: transparent; font-weight: 600; }
-            QPushButton#navButton:hover { background: #203f65; }
-            QPushButton#navButton:checked { background: #2b4d76; border-left: 3px solid #72b5ff; }
-            QFrame#topBar { background: white; border-bottom: 1px solid #d9e3ef; }
-            QLabel#topTitle { color: #102b4d; font-weight: 700; }
-            QLabel#pageTitle { color: #102b4d; font-size: 26px; font-weight: 700; }
-            QLabel#sectionTitle { color: #102b4d; font-size: 17px; font-weight: 700; }
-            QLabel#cardTitle { color: #102b4d; font-size: 15px; font-weight: 700; }
-            QLabel#muted { color: #526b86; font-size: 12px; }
-            QLabel#available { color: #087257; background: #e6f5ed; border-radius: 4px; padding: 4px 7px; font-size: 11px; font-weight: 700; }
-            QLabel#planned { color: #8b5915; background: #f9f0e0; border-radius: 4px; padding: 4px 7px; font-size: 11px; font-weight: 700; }
-            QFrame#workbenchPanel { background: white; border: 1px solid #d7e3f0; border-radius: 9px; }
-            QPushButton#primary { color: white; background: #2363c5; border: 0; border-radius: 6px; padding: 9px 15px; font-weight: 700; }
-            QPushButton#primary:hover { background: #1d53a7; }
-            QPushButton#secondary { color: #1b5bb1; background: white; border: 1px solid #cbd9e9; border-radius: 6px; padding: 8px 12px; }
-            QPushButton#secondary:hover { background: #edf4fd; }
-            QPushButton#link { color: #1b5bb1; background: transparent; border: 0; text-align: left; padding: 5px 0; font-weight: 600; }
-            QScrollArea#workbenchScroll { background: transparent; border: 0; }
-            QTableWidget#fileTable { background: white; border: 1px solid #d7e3f0; border-radius: 6px; gridline-color: #e5edf5; }
-            QTableWidget#fileTable QHeaderView::section { background: #edf2f8; color: #496480; border: 0; padding: 7px; }
-            QTextEdit#fileDetails { background: white; border: 1px solid #d7e3f0; border-radius: 6px; color: #243f60; }
-            QTabWidget::pane { border: 1px solid #d7e3f0; border-radius: 6px; background: white; }
-            QTabBar::tab { color: #526b86; padding: 7px 12px; border-bottom: 2px solid transparent; }
-            QTabBar::tab:selected { color: #174c9b; font-weight: 700; border-bottom: 2px solid #2160bb; }
-            QTabBar::tab:hover:!selected { color: #174c9b; background: #edf4fd; }
-        ''')
+        self.setStyleSheet("""
+            QWidget#workbenchContent, QWidget#WorkbenchShell { background: #F6F7F9; }
+            QFrame#sidebar { background: #13161C; border-right: 1px solid #20252F; }
+            QFrame#sidebarDivider { background: #222731; }
+            QLabel#brand { color: #F9FAFB; font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+            QLabel#brandSub { color: #6B7280; font-size: 10px; font-weight: 500; }
+            QLabel#navGroup { color: #667085; font-size: 10px; font-weight: 600; padding: 10px 10px 3px 10px; }
+            QPushButton#navButton {
+                color: #A0AAB8; text-align: left; border: 1px solid transparent;
+                border-left: 3px solid transparent; border-radius: 7px;
+                padding: 7px 9px; background: transparent; min-height: 26px; font-weight: 500;
+            }
+            QPushButton#navButton:hover { background: #1D222C; color: #F2F4F7; }
+            QPushButton#navButton:checked {
+                background: #212834; color: #FFFFFF; border-left-color: #1EB5AC; font-weight: 600;
+            }
+            QPushButton#navButton:focus { border-color: #2EBDB4; border-left-color: #2EBDB4; }
+            QFrame#topBar { background: #FFFFFF; border-bottom: 1px solid #E4E7EC; }
+            QPushButton#backButton {
+                background: transparent; border: 1px solid #E4E7EC; border-radius: 7px; padding: 0;
+            }
+            QPushButton#backButton:hover { background: #F4F6F9; border-color: #C7D0DC; }
+            QPushButton#backButton:pressed { background: #EAEFF4; }
+            QPushButton#backButton:focus { border: 2px solid #0F6E6E; }
+            QPushButton#backButton:disabled { background: transparent; border-color: transparent; }
+            QPushButton#importMore, QPushButton#browseSystems { padding-right: 24px; }
+            QPushButton#importMore::menu-indicator, QPushButton#browseSystems::menu-indicator {
+                subcontrol-position: right center; right: 8px;
+            }
+            QLabel#topTitle { color: #101828; font-size: 16px; font-weight: 650; }
+            QLabel#pageTitle { color: #101828; font-size: 20px; font-weight: 700; }
+            QLabel#sectionTitle { color: #344054; font-size: 13.5px; font-weight: 650; }
+            QLabel#muted { color: #667085; font-size: 12px; }
+            QLabel#formatPill {
+                background: #F1F4F8; color: #475467; border-radius: 9px;
+                padding: 2px 8px; font-family: "Cascadia Mono", "Consolas", monospace;
+                font-size: 10.5px; font-weight: 500;
+            }
+            QFrame#workbenchPanel { background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px; }
+            QFrame#methodCard {
+                background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 12px;
+            }
+            QFrame#methodCard:hover {
+                border-color: #8FCAC5; background: #FCFDFE;
+            }
+            QFrame#dropBanner {
+                background: #FFFFFF; border: 1.5px dashed #C7D0DC; border-radius: 12px;
+            }
+            QFrame#dropBanner:hover {
+                border-color: #0F6E6E; background: #F2FAF9;
+            }
+            QFrame#rowDivider { background: #EEF0F4; }
+            QPushButton#primary {
+                background: #0F6E6E; color: #FFFFFF; padding: 4px 14px;
+                border: 1px solid #0F6E6E; border-radius: 7px; font-weight: 600;
+            }
+            QPushButton#primary:hover { background: #0B5858; border-color: #0B5858; }
+            QPushButton#primary:pressed { background: #084646; border-color: #084646; }
+            QPushButton#primary:disabled { background: #EAEFF4; color: #98A2B3; border-color: #DCE1E8; }
+            QPushButton#topGhost {
+                background: transparent; border: 1px solid transparent; color: #475467;
+                padding: 2px 10px; border-radius: 7px; font-weight: 500;
+            }
+            QPushButton#topGhost:hover { background: #EEF1F5; color: #101828; }
+            QPushButton#topGhost:checked {
+                background: #E8F4F4; color: #0F6E6E; border-color: #B6DCD8; font-weight: 600;
+            }
+            QPushButton#link, QPushButton#methodLink, QPushButton#systemQuickButton, QPushButton#dropAction {
+                color: #101828; background: transparent; text-align: left; border: 1px solid transparent;
+            }
+            QPushButton#link { color: #0F6E6E; font-weight: 600; padding: 5px 8px; border-radius: 7px; }
+            QPushButton#methodLink {
+                padding: 4px 2px; font-size: 14px; font-weight: 650; min-height: 28px; color: #101828;
+            }
+            QPushButton#methodLink:hover { color: #0F6E6E; }
+            QPushButton#methodLink:focus { border-color: #0F6E6E; border-radius: 6px; }
+            QPushButton#systemQuickButton {
+                padding: 6px 10px; font-size: 13px; font-weight: 600; color: #0F6E6E; border-radius: 7px;
+            }
+            QPushButton#systemQuickButton:hover, QPushButton#link:hover { background: #E8F4F4; }
+            QPushButton#dropAction {
+                color: #101828; font-size: 13.5px; font-weight: 650; padding: 2px 4px;
+            }
+            QPushButton#dropAction:hover { color: #0F6E6E; }
+            QScrollArea#workbenchScroll { background: transparent; border: none; }
+        """)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         sidebar = QFrame(self)
         sidebar.setObjectName('sidebar')
-        sidebar.setFixedWidth(184)
+        self.sidebar = sidebar
         nav = QVBoxLayout(sidebar)
-        nav.setContentsMargins(12, 24, 12, 16)
+        nav.setContentsMargins(8, 14, 8, 10)
         nav.setSpacing(3)
-        brand = self._label(APP_NAME, 'brand')
-        nav.addWidget(brand)
-        nav.addSpacing(24)
-        for key, title in self._nav:
-            if key == 'half':
-                nav.addSpacing(18)
-                nav.addWidget(self._label(tr('按实验体系', 'By cell system'), 'sidebarSection'))
-                nav.addSpacing(6)
-            button = self._button(title, lambda k=key: self.show_page(k), 'navButton')
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(8)
+        brand_icon = QLabel()
+        brand_icon.setPixmap(QIcon(str(Path(__file__).parent / "design" / "EchemSpan.ico")).pixmap(28, 28))
+        brand_row.addSpacing(5)
+        brand_row.addWidget(brand_icon)
+        brand_col = QVBoxLayout()
+        brand_col.setContentsMargins(0, 0, 0, 0)
+        brand_col.setSpacing(0)
+        self.brand = self._label(APP_NAME, 'brand')
+        brand_col.addWidget(self.brand)
+        brand_sub = self._label('Electrochemistry', 'brandSub')
+        brand_sub.setWordWrap(False)
+        brand_col.addWidget(brand_sub)
+        brand_row.addLayout(brand_col)
+        brand_row.addStretch()
+        nav.addLayout(brand_row)
+        nav.addSpacing(12)
+
+        def navigation(key, title, icon=None):
+            button = self._button(title, lambda: self.show_page(key), 'navButton')
             button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            if icon:
+                button.setIcon(_glyph(icon, '#98A2B3', active_color='#24C4BA'))
+                button.setIconSize(QSize(17, 17))
+            button.setToolTip(title)
             nav.addWidget(button)
             self._nav_buttons[key] = button
+
+        navigation('home', self._titles['home'], 'home')
+        for key, tests in [('half', self._methods[1:]), ('common', self._methods[:1])]:
+            nav.addSpacing(2)
+            group = self._label(self._systems[key][0], 'navGroup')
+            nav.addWidget(group)
+            for name, _, _, target in tests:
+                navigation(target, name, target)
+        nav.addSpacing(2)
+        cell_group = self._label(tr('电池体系', 'Cell systems'), 'navGroup')
+        nav.addWidget(cell_group)
+        for key in ('symmetric', 'full'):
+            navigation(key, self._systems[key][0], key)
         nav.addStretch(1)
-        nav.addWidget(self._label(tr('本地工作区', 'Local workspace'), 'sidebarSection'))
+        divider = QFrame(sidebar)
+        divider.setObjectName('sidebarDivider')
+        divider.setFixedHeight(1)
+        nav.addWidget(divider)
+        nav.addSpacing(4)
+        for key in ('files', 'templates'):
+            navigation(key, self._titles[key], key)
+        sidebar.setFixedWidth(168)
         outer.addWidget(sidebar)
         right = QWidget(self)
         right_layout = QVBoxLayout(right)
@@ -187,17 +353,41 @@ class WorkbenchShell(QWidget):
         right_layout.setSpacing(0)
         top = QFrame(right)
         top.setObjectName('topBar')
-        top.setFixedHeight(62)
+        top.setFixedHeight(54)
         top_layout = QHBoxLayout(top)
-        top_layout.setContentsMargins(24, 8, 24, 8)
+        top_layout.setContentsMargins(16, 8, 16, 8)
+        top_layout.setSpacing(8)
         self.top_title = self._label(tr('工作台', 'Workbench'), 'topTitle')
+        self.back = self._button('', self.go_back, 'backButton')
+        self.back.setCursor(Qt.CursorShape.PointingHandCursor)
+        back_icon = _glyph('back', '#344054')
+        back_icon.addPixmap(_glyph_pixmap('back', '#D0D5DD'), QIcon.Mode.Disabled)
+        self.back.setIcon(back_icon)
+        self.back.setIconSize(QSize(18, 18))
+        self.back.setFixedSize(32, 32)
+        self.back.setToolTip(tr('返回上一页', 'Back'))
+        self.back.setAccessibleName(self.back.toolTip())
+        top_layout.addWidget(self.back)
         top_layout.addWidget(self.top_title)
         top_layout.addStretch(1)
-        top_layout.addWidget(self._label(tr('本地工作区', 'Local workspace'), 'muted'))
-        top_layout.addSpacing(14)
-        top_layout.addWidget(self._button(tr('＋  导入数据', '＋  Import data'), self.host.open_file_dialog, 'primary'))
-        import_more = QPushButton(tr('更多', 'More'))
-        import_more.setObjectName('secondary')
+        self.axis_button = self._button(tr("X/Y 轴范围", "X/Y ranges"), self._edit_limits, 'topGhost')
+        self.axis_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.axis_button.setIcon(_glyph('axes', '#475467'))
+        self.axis_button.setIconSize(QSize(15, 15))
+        self.axis_button.setToolTip(tr("设置 X/Y 轴上下限，应用到 Origin 导出。", "Set X/Y limits for the chart and Origin export."))
+        top_layout.addWidget(self.axis_button)
+        self.preview_toggle = self._button(tr('Origin 预览', 'Origin preview'), self._toggle_preview, 'topGhost')
+        self.preview_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.preview_toggle.setIcon(_glyph('preview', '#475467', active_color='#0F6E6E'))
+        self.preview_toggle.setIconSize(QSize(15, 15))
+        self.preview_toggle.setCheckable(True)
+        top_layout.addWidget(self.preview_toggle)
+        self.primary_button = self._button('', self._run_primary, 'primary')
+        self.primary_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        top_layout.addWidget(self.primary_button)
+        import_more = QPushButton(tr('导入选项', 'Import options'))
+        import_more.setObjectName('importMore')
+        import_more.setCursor(Qt.CursorShape.PointingHandCursor)
         import_more.setToolTip(tr('更多导入方式', 'More import options'))
         import_menu = QMenu(import_more)
         import_menu.addAction(tr('按 Tafel 导入…', 'Import as Tafel…'), self.host.open_tafel_files)
@@ -206,6 +396,12 @@ class WorkbenchShell(QWidget):
         import_menu.addAction(tr('选择文件夹（Tafel 批量）…', 'Choose folder (Tafel batch)…'), self.host.choose_folder)
         import_menu.addAction(tr('打开 Tafel 批量工作区', 'Open Tafel batch workspace'), self.host.open_batch_analysis)
         import_menu.addAction(tr('打开 Tafel 合成示例', 'Open Tafel demo'), self.host.open_demo)
+        if hasattr(self.host, 'symmetric_workspace'):
+            import_menu.addAction(tr('按对称循环导入…', 'Import symmetric cycling…'),
+                                  self._pick_symmetric)
+        if hasattr(self.host, 'symmetric_rate_workspace'):
+            import_menu.addAction(tr('按对称倍率导入…', 'Import symmetric-cell rate test…'),
+                                  lambda: self._pick_symmetric('symmetric_rate'))
         import_more.setMenu(import_menu)
         top_layout.addWidget(import_more)
         right_layout.addWidget(top)
@@ -221,9 +417,18 @@ class WorkbenchShell(QWidget):
             wrapper = QWidget()
             wrapper.setObjectName('workbenchContent')
             layout = QVBoxLayout(wrapper)
-            layout.setContentsMargins(22, 16, 22, 18)
+            layout.setContentsMargins(14, 12, 14, 14)
             layout.addWidget(page)
             self._add_page(name, wrapper)
+        if hasattr(self.host, 'symmetric_workspace'):
+            self._add_page('symmetric_cycle', self.host.symmetric_workspace)
+        if hasattr(self.host, 'symmetric_rate_workspace'):
+            self._add_page('symmetric_rate', self.host.symmetric_rate_workspace)
+        for route, page in getattr(self.host, 'full_workspaces', {}).items():
+            self._add_page(route, page)
+        from origin_preview_pane import OriginPreviewPane
+        self.preview = OriginPreviewPane(self)
+        self.stack.addWidget(self.preview)
         self.detail_page = self._planned_detail_page()
         self.stack.addWidget(self.detail_page)
 
@@ -231,90 +436,215 @@ class WorkbenchShell(QWidget):
         self._pages[name] = widget
         self.stack.addWidget(widget)
 
+    def _apply_compact_workspace(self) -> None:
+        """Protect the plot canvas at compact desktop widths; controls remain reopenable."""
+        # Matplotlib reserves a practical minimum width for scientific axes.
+        # A closed inspector is clearer than a narrow, clipped plot at 1100 px.
+        compact = self.width() <= 1120
+        if compact == self._compact_workspace:
+            return
+        self._compact_workspace = compact
+        for inspector in self.findChildren(QWidget):
+            if not inspector.property('analysisInspector'):
+                continue
+            toggle = getattr(inspector, '_inspector_toggle', None)
+            if compact:
+                self._inspector_visibility_before_compact[id(inspector)] = (
+                    toggle.isChecked() if toggle is not None else inspector.isVisible()
+                )
+                if toggle is not None:
+                    toggle.blockSignals(True)
+                    toggle.setChecked(False)
+                    toggle.blockSignals(False)
+                inspector.hide()
+            else:
+                visible = self._inspector_visibility_before_compact.pop(id(inspector), True)
+                if toggle is not None:
+                    toggle.blockSignals(True)
+                    toggle.setChecked(visible)
+                    toggle.blockSignals(False)
+                inspector.setVisible(visible)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._apply_compact_workspace()
+
     def _content(self) -> tuple[QWidget, QVBoxLayout]:
         content = QWidget()
         content.setObjectName('workbenchContent')
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 25, 24, 28)
-        layout.setSpacing(16)
+        layout.setContentsMargins(20, 20, 20, 24)
+        layout.setSpacing(14)
         return content, layout
-
-    def _heading(self, layout: QVBoxLayout, title: str, subtitle: str) -> None:
-        layout.addWidget(self._label(title, 'pageTitle'))
-        layout.addWidget(self._label(subtitle, 'muted'))
 
     def _home(self) -> QWidget:
         content, layout = self._content()
-        heading = QVBoxLayout()
-        heading.setSpacing(6)
-        self._heading(heading, tr('电化学分析工作台', 'Electrochemical analysis workbench'), tr('导入实验文件获取分析建议，或按电池体系选择方法。', 'Import experimental data for a suggested analysis, or browse by cell system.'))
-        actions = QHBoxLayout()
-        actions.addLayout(heading, 1)
-        manual = QPushButton(tr('手动选择方法', 'Choose a method'))
-        manual.setObjectName('secondary')
-        menu = QMenu(manual)
-        menu.addAction('Tafel', lambda: self.show_page('tafel'))
-        menu.addAction('Aurbach CE', lambda: self.show_page('aurbach'))
-        menu.addAction(tr('半电池长循环 CE', 'Half-cell long-cycle CE'), lambda: self.show_page('long_ce'))
-        manual.setMenu(menu)
-        actions.addWidget(manual, 0, Qt.AlignmentFlag.AlignBottom)
-        layout.addLayout(actions)
-        layout.addWidget(self._label(tr('按实验体系', 'By cell system'), 'sectionTitle'))
-        cards = QHBoxLayout()
-        cards.setSpacing(12)
-        for key in ('half', 'symmetric', 'full'):
-            title, description, _ = self._systems[key]
-            panel = self._panel()
-            box = QVBoxLayout(panel)
-            box.setContentsMargins(14, 12, 14, 12)
-            badge = self._label(tr('已有可用方法', 'Methods available') if key == 'half' else tr('规划中', 'Planned'), 'available' if key == 'half' else 'planned')
-            box.addWidget(badge, alignment=Qt.AlignmentFlag.AlignRight)
-            box.addWidget(self._label(title, 'cardTitle'))
-            box.addWidget(self._label(description, 'muted'))
-            box.addStretch(1)
-            box.addWidget(self._button(tr('查看分析方法  →', 'View methods  →'), lambda k=key: self.show_page(k), 'link'))
-            cards.addWidget(panel, 1)
-        layout.addLayout(cards)
-        layout.addWidget(self._label(tr('已接入的分析方法', 'Available analysis methods'), 'sectionTitle'))
-        layout.addWidget(self._methods_panel((
-            ('Tafel', 'CHI TXT / CSV', tr('实测曲线与拟合交点图', 'Measured curve and fitted intersection'), 'tafel'),
-            ('Aurbach CE', 'Neware NDAX', tr('总时间–电压曲线', 'Total time–voltage curve'), 'aurbach'),
-            (tr('半电池长循环 CE', 'Half-cell long-cycle CE'), tr('NDAX／循环汇总表', 'NDAX / cycle summary'), tr('循环号–库仑效率散点图', 'Cycle number–coulombic efficiency scatter plot'), 'long_ce'),
-        ), 'home'))
+        layout.setContentsMargins(24, 20, 24, 24)
+        layout.setSpacing(16)
+
+        # Quick-import dropzone strip surfacing existing drag-and-drop capability
+        drop = QFrame()
+        drop.setObjectName('dropBanner')
+        drop_row = QHBoxLayout(drop)
+        drop_row.setContentsMargins(16, 14, 16, 14)
+        drop_row.setSpacing(12)
+        upload_badge = QLabel()
+        upload_badge.setPixmap(_glyph_pixmap('upload', '#0F6E6E', tile=True, tile_bg='#E8F4F4').scaled(
+            36, 36, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+        ))
+        drop_row.addWidget(upload_badge)
+        drop_text = QVBoxLayout()
+        drop_text.setContentsMargins(0, 0, 0, 0)
+        drop_text.setSpacing(2)
+        drop_btn = self._button(
+            tr('拖入实验数据文件自动识别，或点击导入', 'Drop experimental files for auto-detection, or click to import'),
+            self.host.open_file_dialog,
+            'dropAction',
+        )
+        drop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        drop_text.addWidget(drop_btn)
+        drop_text.addWidget(self._label(
+            tr('支持单文件直入、多样品长循环对比与 Origin 论文模板一键导出', 'Single-file entry, multi-sample cycling comparison, and Origin publication export'),
+            'muted',
+        ))
+        drop_row.addLayout(drop_text, 1)
+        for ext in ('.ndax', '.cex', '.txt', '.xlsx'):
+            pill = self._label(ext, 'formatPill')
+            pill.setWordWrap(False)
+            pill.setFixedHeight(22)
+            drop_row.addWidget(pill, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(drop)
+
+        heading = QHBoxLayout()
+        heading.addWidget(self._label(tr('分析方法', 'Analysis methods'), 'pageTitle'))
+        heading.addStretch()
+        browse = QPushButton(tr('按体系浏览', 'Browse by system'))
+        browse.setObjectName('browseSystems')
+        browse.setCursor(Qt.CursorShape.PointingHandCursor)
+        menu = QMenu(browse)
+        for key, (name, _) in self._systems.items():
+            menu.addAction(name, lambda checked=False, key=key: self.show_page(key))
+        browse.setMenu(menu)
+        heading.addWidget(browse)
+        layout.addLayout(heading)
+
+        # Elevated 2x2 Method Cards Grid (preserving exact 4 'methodLink' buttons for navigation/tests)
+        cards_grid = QGridLayout()
+        cards_grid.setSpacing(12)
+        for index, (name, input_type, description, target) in enumerate(self._methods):
+            card = QFrame()
+            card.setObjectName('methodCard')
+            card_box = QVBoxLayout(card)
+            card_box.setContentsMargins(16, 14, 16, 14)
+            card_box.setSpacing(8)
+            top_row = QHBoxLayout()
+            top_row.setSpacing(8)
+            fg, bg = _METHOD_TILE_PALETTE.get(target, ('#0F6E6E', '#E8F4F4'))
+            icon_lbl = QLabel()
+            icon_lbl.setPixmap(_glyph_pixmap(target, fg, tile=True, tile_bg=bg).scaled(
+                34, 34, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+            ))
+            top_row.addWidget(icon_lbl)
+            top_row.addStretch(1)
+            fmt = self._label(input_type, 'formatPill')
+            fmt.setWordWrap(False)
+            fmt.setFixedHeight(22)
+            top_row.addWidget(fmt, 0, Qt.AlignmentFlag.AlignVCenter)
+            card_box.addLayout(top_row)
+            button = self._button(name, lambda k=target: self.show_page(k), 'methodLink')
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            card_box.addWidget(button)
+            card_box.addWidget(self._label(description, 'muted'))
+            cards_grid.addWidget(card, index // 2, index % 2)
+        cards_grid.setColumnStretch(0, 1)
+        cards_grid.setColumnStretch(1, 1)
+        layout.addLayout(cards_grid)
+
+        if hasattr(self.host, 'symmetric_workspace'):
+            sym_card = self._panel()
+            sym_row = QHBoxLayout(sym_card)
+            sym_row.setContentsMargins(16, 11, 16, 11)
+            sym_row.setSpacing(12)
+            sym_icon = QLabel()
+            fg, bg = _METHOD_TILE_PALETTE['symmetric_cycle']
+            sym_icon.setPixmap(_glyph_pixmap('symmetric', fg, tile=True, tile_bg=bg).scaled(
+                32, 32, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+            ))
+            sym_row.addWidget(sym_icon)
+            sym_info = QVBoxLayout()
+            sym_info.setSpacing(1)
+            sym_title = self._label(tr('锂｜锂对称循环', 'Li–Li symmetric cycling'), 'sectionTitle')
+            sym_info.addWidget(sym_title)
+            sym_info.addWidget(self._label(tr('自动扣除前置搁置、时钟回退校正与循环时间–电压绘图', 'Time–voltage cycling with automatic pre-rest removal and clock fix'), 'muted'))
+            sym_row.addLayout(sym_info, 1)
+            sym_pill = self._label('NDAX / CEX', 'formatPill')
+            sym_pill.setWordWrap(False)
+            sym_pill.setFixedHeight(22)
+            sym_row.addWidget(sym_pill, 0, Qt.AlignmentFlag.AlignVCenter)
+            sym_btn = self._button(tr('打开工作区 →', 'Open workspace →'), lambda: self.show_page('symmetric_cycle'), 'systemQuickButton')
+            sym_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            sym_row.addWidget(sym_btn)
+            layout.addWidget(sym_card)
+
+        self.session_link = self._button('', lambda: self.show_page('files'), 'link')
+        self.session_link.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.session_link.hide()
+        layout.addWidget(self.session_link, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addStretch(1)
         return self._scroll(content)
 
-    def _methods_panel(self, methods: Iterable[tuple], origin: str) -> QFrame:
+    def _action_panel(self, rows: list[tuple]) -> QFrame:
         panel = self._panel()
         grid = QGridLayout(panel)
-        grid.setContentsMargins(14, 10, 14, 10)
-        grid.setHorizontalSpacing(12)
-        for col, text in enumerate((tr('分析方法', 'Analysis'), tr('输入格式', 'Input format'), tr('目标图件', 'Output plot'), tr('状态', 'Status'), '')):
-            grid.addWidget(self._label(text, 'muted'), 0, col)
-        for row, (name, input_type, plot, target) in enumerate(methods, 1):
-            grid.addWidget(self._label(name, 'cardTitle'), row, 0)
-            grid.addWidget(self._label(input_type, 'muted'), row, 1)
-            grid.addWidget(self._label(plot, 'muted'), row, 2)
-            grid.addWidget(self._label(tr('可用', 'Available') if target else tr('规划中', 'Planned'), 'available' if target else 'planned'), row, 3)
+        grid.setContentsMargins(16, 6, 16, 6)
+        grid.setSpacing(0)
+        show_format = any(input_type for _, input_type, _, _ in rows)
+        description_column = 2 if show_format else 1
+        for index, (name, input_type, description, callback) in enumerate(rows):
+            row = index * 2
+            if index:
+                divider = QFrame(panel)
+                divider.setObjectName('rowDivider')
+                divider.setFixedHeight(1)
+                grid.addWidget(divider, row - 1, 0, 1, description_column + 1)
+            button = self._button(name, callback, 'methodLink')
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            key = next((item[3] for item in self._methods if item[0] == name), None)
+            if key:
+                fg, bg = _METHOD_TILE_PALETTE.get(key, ('#0F6E6E', '#E8F4F4'))
+                button.setIcon(_glyph(key, fg, tile=True, tile_bg=bg))
+                button.setIconSize(QSize(30, 30))
+            grid.addWidget(button, row, 0)
+            if show_format:
+                grid.addWidget(self._label(input_type, 'muted'), row, 1)
+            grid.addWidget(self._label(description, 'muted'), row, description_column)
+        grid.setColumnStretch(0, 2)
+        if show_format:
+            grid.setColumnStretch(1, 2)
+        grid.setColumnStretch(description_column, 3)
+        return panel
+
+    def _methods_panel(self, methods: Iterable[tuple], origin: str) -> QFrame:
+        rows = []
+        for name, input_type, plot, target in methods:
             if target:
                 callback = lambda k=target: self.show_page(k)
-                text = tr('打开工作区 →', 'Open workspace →')
             else:
-                callback = lambda n=name, p=plot, o=origin: self._show_planned(n, p, o)
-                text = tr('查看详情 →', 'View details →')
-            grid.addWidget(self._button(text, callback, 'link'), row, 4)
-        grid.setColumnStretch(0, 2)
-        grid.setColumnStretch(1, 2)
-        grid.setColumnStretch(2, 3)
-        return panel
+                position = self._systems[origin][1].index((name, input_type, plot, target))
+                callback = lambda i=position, key=origin: self._show_system_method(key, i)
+            rows.append((name, input_type, plot, callback))
+        return self._action_panel(rows)
 
     def _system_page(self, key: str) -> QWidget:
         content, layout = self._content()
-        title, subtitle, methods = self._systems[key]
-        layout.addWidget(self._button(tr('← 返回工作台', '← Back to workbench'), lambda: self.show_page('home'), 'link'), alignment=Qt.AlignmentFlag.AlignLeft)
-        self._heading(layout, title, subtitle)
-        layout.addWidget(self._methods_panel(methods, key))
-        layout.addWidget(self._label(tr('规划方法待以该体系实测样本验证格式、计算口径和输出。', 'Planned methods require validation with representative measurements.'), 'muted'))
+        _, methods = self._systems[key]
+        available = [method for method in methods if method[-1]]
+        planned = [method for method in methods if not method[-1]]
+        if available:
+            layout.addWidget(self._methods_panel(available, key))
+        if planned:
+            layout.addWidget(self._label(tr('规划中', 'Planned'), 'sectionTitle'))
+            layout.addWidget(self._methods_panel(planned, key))
         layout.addStretch(1)
         return self._scroll(content)
 
@@ -326,49 +656,53 @@ class WorkbenchShell(QWidget):
         panel = self._panel()
         box = QVBoxLayout(panel)
         box.setContentsMargins(20, 20, 20, 20)
-        box.addWidget(self._label(tr('规划中', 'Planned'), 'planned'), alignment=Qt.AlignmentFlag.AlignLeft)
         box.addWidget(self._label(tr('预期输出', 'Planned output'), 'sectionTitle'))
         self.detail_output = self._label('', 'muted')
         box.addWidget(self.detail_output)
-        box.addWidget(self._label(tr('导入格式、计算口径和绘图模板待以该体系实测样本验证。', 'Input, calculation and plot template require validation with representative measurements.'), 'muted'))
         layout.addWidget(panel)
         layout.addStretch(1)
         return self._scroll(content)
 
+    def _show_system_method(self, origin, position):
+        name, _, output, _ = self._systems[origin][1][position]
+        self._show_planned(name, output, origin)
+
     def _show_planned(self, name: str, output: str, origin: str) -> None:
         self._detail_origin = origin
+        self.history.append(origin)
         self.detail_title.setText(name)
         self.detail_output.setText(output)
         self.current_page = origin
-        self.top_title.setText(name)
+        self.top_title.setText(self._titles[origin])
         self.stack.setCurrentWidget(self.detail_page)
         self._select_nav(origin)
+        self.update_primary()
 
     def _files(self) -> QWidget:
         content, layout = self._content()
-        self._heading(layout, tr('数据文件', 'Data files'), tr('查看当前工作区的文件、分析状态和结果路径。', 'View source files, analysis status and output paths in this workspace.'))
-        actions = QHBoxLayout()
-        for text, callback in (
-            (tr('导入数据', 'Import data'), self.host.open_file_dialog), (tr('打开项目…', 'Open project…'), self.host.open_project),
-            (tr('保存项目…', 'Save project…'), self.host.save_project), (tr('Tafel 批量', 'Tafel batch'), self.host.open_batch_analysis),
-        ):
-            actions.addWidget(self._button(text, callback))
-        actions.addStretch(1)
-        layout.addLayout(actions)
-        self.empty_label = self._label(tr('尚未导入文件。导入后可在此查看来源与方法。', 'Import a file to see its source and analysis method here.'), 'muted')
+        self.empty_label = self._label(tr('尚未导入文件。', 'No files imported.'), 'muted')
         layout.addWidget(self.empty_label)
         self.file_table = QTableWidget(0, 7)
         self.file_table.setObjectName('fileTable')
+        self.file_table.setShowGrid(False)
+        self.file_table.setAlternatingRowColors(True)
         self.file_table.setHorizontalHeaderLabels([tr('文件', 'File'), tr('原始路径', 'Source path'), tr('格式', 'Format'), tr('体系', 'Cell system'), tr('方法', 'Method'), tr('状态', 'Status'), ''])
         self.file_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.file_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.file_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.file_table.verticalHeader().setVisible(False)
         self.file_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.file_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.file_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.file_table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)
+        self.file_table.setColumnWidth(6, 76)
+        self.file_table.verticalHeader().setDefaultSectionSize(38)
+        self.file_table.setColumnHidden(1, True)
+        self.file_table.cellDoubleClicked.connect(lambda row, _: self.host.reopen_workbench_file(
+            self.records[row]['path'], self.records[row]['method']))
         self.file_table.itemSelectionChanged.connect(self._update_file_details)
         layout.addWidget(self.file_table, 1)
-        layout.addWidget(self._label(tr('结果路径（可选择并复制）', 'Output paths (select and copy)'), 'sectionTitle'))
+        self.outputs_title = self._label(tr('原始文件与导出结果', 'Source and outputs'), 'sectionTitle')
+        layout.addWidget(self.outputs_title)
         self.file_details = QTextEdit()
         self.file_details.setObjectName('fileDetails')
         self.file_details.setReadOnly(True)
@@ -379,21 +713,12 @@ class WorkbenchShell(QWidget):
 
     def _templates(self) -> QWidget:
         content, layout = self._content()
-        self._heading(layout, tr('绘图模板', 'Plot templates'), tr('模板按图型选择，在对应分析方法的导出中应用。', 'Choose the appropriate template in the analysis export settings.'))
-        for title, desc, callback in (
-            (tr('Tafel 论文双图', 'Tafel thesis plots'), tr('实测曲线与拟合交点分图，保留选区数据与交点。', 'Measured and fitted-intersection plots with selected observations.'), self._tafel_template),
-            (tr('Aurbach CE 论文图', 'Aurbach CE thesis plot'), tr('总时间–电压，Origin 可编辑图形及工步表。', 'Editable Origin time–voltage plot with step data.'), self._aurbach_template),
-            (tr('半电池长循环 CE 论文图', 'Half-cell long-cycle CE thesis plot'), tr('多样品选段散点图、全程对照和逐圈审计。', 'Selected and full-cycle scatter plots with cycle-level audit data.'), self._long_ce_template),
-        ):
-            panel = self._panel()
-            box = QVBoxLayout(panel)
-            box.setContentsMargins(16, 14, 16, 14)
-            box.addWidget(self._label(tr('内置样式', 'Built-in style'), 'available'), alignment=Qt.AlignmentFlag.AlignLeft)
-            box.addWidget(self._label(title, 'cardTitle'))
-            box.addWidget(self._label(desc, 'muted'))
-            box.addWidget(self._button(tr('前往导出设置 →', 'Go to export settings →'), callback, 'link'), alignment=Qt.AlignmentFlag.AlignLeft)
-            layout.addWidget(panel)
-        layout.addWidget(self._label(tr('绘图模板与实验面积、选区等参数模板分别管理。', 'Plot templates are managed separately from analysis parameter presets.'), 'muted'))
+        layout.addWidget(self._action_panel([
+            ('Tafel', '', tr('实测曲线与拟合交点', 'Measured curve and fit'), self._tafel_template),
+            ('Aurbach CE', '', tr('总时间–电压曲线', 'Time–voltage curve'), self._aurbach_template),
+            (tr('长循环 CE', 'Long-cycle CE'), '', tr('选段图与全循环图', 'Selected and full-cycle scatter'), self._long_ce_template),
+            (tr('逐圈充放电', 'Cycle profiles'), '', tr('电压–面容量曲线', 'Voltage–areal capacity'), lambda: self.show_page('cycle_profiles')),
+        ]))
         layout.addStretch(1)
         return self._scroll(content)
 
@@ -405,18 +730,69 @@ class WorkbenchShell(QWidget):
         self.host.aurbach_workspace.show_export_settings()
         self.show_page('aurbach')
 
+    def _symmetric_workspace(self, route):
+        return (self.host.symmetric_rate_workspace if route == 'symmetric_rate'
+                else self.host.symmetric_workspace)
+
+    def _pick_symmetric(self, route='symmetric_cycle') -> None:
+        self.show_page(route)
+        self._symmetric_workspace(route).pick()
+
     def _long_ce_template(self) -> None:
-        self.host.long_cycle_workspace.show_export_settings()
         self.show_page('long_ce')
+        self.host.long_cycle_workspace.show_export_settings()
 
     def _select_nav(self, page: str) -> None:
-        selected = 'common' if page == 'tafel' else 'half' if page in ('aurbach', 'long_ce') else page
         for key, button in self._nav_buttons.items():
-            button.setChecked(key == selected)
+            button.setChecked(key == page)
 
-    def show_page(self, page: str) -> None:
+    def go_back(self):
+        if self.stack.currentWidget() is self.preview:
+            self.preview_toggle.click()
+        elif self.history:
+            self.show_page(self.history.pop(), remember=False)
+        elif self.current_page != 'home':
+            self.show_page('home', remember=False)
+
+    def show_origin_preview(self):
+        self.preview_toggle.setChecked(True)
+        self._toggle_preview()
+
+    def _toggle_preview(self):
+        if self.preview_toggle.isChecked():
+            workspace = self.host
+            if self.route == 'tafel':
+                result, path = getattr(workspace, '_tafel_preview', (None, None))
+                path = path if result is workspace.current_result else None
+            elif self.route in ('symmetric_cycle', 'symmetric_rate'):
+                path = self._symmetric_workspace(self.route).preview_path
+            elif self.route in getattr(workspace, 'full_workspaces', {}):
+                path = workspace.full_workspaces[self.route].preview_path
+            elif self.route == 'aurbach':
+                path = workspace.aurbach_workspace.preview_path
+            else:
+                ce = workspace.long_cycle_workspace
+                path = ce.profile_page._preview_path if self.route == 'cycle_profiles' else ce.current_preview()
+            self.preview.set_paths([path] if path else [])
+            self.stack.setCurrentWidget(self.preview)
+        else:
+            self.stack.setCurrentWidget(self._pages[self.current_page])
+
+    def show_page(self, page: str, *, remember=True) -> None:
+        route = page
+        if page == 'cycle_profiles':
+            page = 'long_ce'
         if page not in self._pages:
             raise ValueError(f'Unknown workbench page: {page}')
+        if remember and route != self.route:
+            self.history.append(self.route)
+        self.route = route
+        self.preview_toggle.setChecked(False)
+        if page == 'long_ce':
+            if route == 'cycle_profiles':
+                self.host.long_cycle_workspace.show_cycle_profiles()
+            elif hasattr(self.host.long_cycle_workspace, 'tabs'):
+                self.host.long_cycle_workspace.tabs.setCurrentIndex(0)
         if page == 'files':
             self._syncing_files = True
             try:
@@ -427,7 +803,105 @@ class WorkbenchShell(QWidget):
         self.current_page = page
         self.top_title.setText(self._titles[page])
         self.stack.setCurrentWidget(self._pages[page])
-        self._select_nav(page)
+        self._apply_compact_workspace()
+        nav = 'full' if page in ('full_cycling', 'full_rate') else page
+        self._select_nav('symmetric' if page in ('symmetric_cycle', 'symmetric_rate') else nav)
+        self.update_primary()
+
+    def _primary_action(self):
+        page = self.current_page
+        h = self.host
+        if page in getattr(h, 'full_workspaces', {}):
+            w = h.full_workspaces[page]
+            if not w.samples:
+                return w.import_button.text(), w.pick, w.worker is None
+            return tr('导出 Origin 与 PNG…', 'Export Origin and PNG…'), w.export, w.worker is None
+        if page in ('symmetric_cycle', 'symmetric_rate'):
+            w = self._symmetric_workspace(page)
+            if not w.traces:
+                return w.import_button.text(), w.pick, w.worker is None
+            return tr('导出 Origin 与 PNG…', 'Export Origin and PNG…'), w.export, w.worker is None
+        if page == 'long_ce' and hasattr(h.long_cycle_workspace, 'get_primary_action'):
+            button = h.long_cycle_workspace.get_primary_action()
+            if button:
+                return button.text(), button.click, button.isEnabled()
+        if page == 'tafel' and hasattr(h, 'data'):
+            if h.data is None:
+                return tr('导入 Tafel', 'Import Tafel'), h.open_tafel_files, True
+            if h.current_result is None:
+                return tr('计算拟合', 'Calculate fit'), h.calculate, True
+            return tr('导出 Origin 与 PNG…', 'Export Origin and PNG…'), h.origin_export_button.click, h.origin_export_button.isEnabled()
+        if page == 'aurbach' and hasattr(h.aurbach_workspace, '_source_path'):
+            w = h.aurbach_workspace
+            if w._source_path is None:
+                return tr('导入 NDAX', 'Import NDAX'), w.source_button.click, True
+            if w.result is None and w.tabs.currentIndex() != 2:
+                return tr('分析并绘图', 'Analyze and plot'), w.start_analysis, w.worker is None
+            return tr('导出 Origin 与 PNG…', 'Export Origin and PNG…'), w.start_export, w.worker is None
+        return tr('导入数据…', 'Import data…'), h.open_file_dialog, True
+
+    def _active_canvas(self):
+        host = self.host
+        if self.route in getattr(host, 'full_workspaces', {}):
+            return host.full_workspaces[self.route].active_canvas
+        if self.route == 'tafel':
+            return getattr(host, 'canvas', None)
+        if self.route == 'aurbach':
+            return getattr(host.aurbach_workspace, 'canvas', None)
+        if self.route in ('symmetric_cycle', 'symmetric_rate'):
+            return self._symmetric_workspace(self.route).active_canvas
+        if self.route == 'long_ce':
+            return getattr(host.long_cycle_workspace, 'canvas', None)
+        if self.route == 'cycle_profiles':
+            return getattr(getattr(host.long_cycle_workspace, 'profile_page', None), 'canvas', None)
+        return None
+
+    def _edit_limits(self):
+        from plot_limits_ui import edit_plot_limits
+        canvas = self._active_canvas()
+        if canvas is not None:
+            if edit_plot_limits(canvas, self) and self.route == 'tafel':
+                self.host.tafel_plot_limits[self.host.fit_view.currentData()] = canvas.plot_limits
+
+    def update_primary(self, *_):
+        self.preview_toggle.setVisible(self.current_page in ("tafel", "aurbach", "long_ce", "symmetric_cycle", "symmetric_rate", "full_cycling", "full_rate"))
+        self.back.setEnabled(bool(self.history) or self.current_page != "home")
+        if self.current_page == 'long_ce':
+            w = self.host.long_cycle_workspace
+            profiles = hasattr(w, 'profile_page') and w.tabs.currentWidget() is w.profile_page
+            if hasattr(w, 'profile_page'):
+                self.route = 'cycle_profiles' if profiles else 'long_ce'
+            self._select_nav(self.route)
+            self.top_title.setText(tr('半电池逐圈充放电', 'Half-cell cycle profiles') if profiles else self._titles['long_ce'])
+        canvas = self._active_canvas()
+        self.axis_button.setVisible(canvas is not None)
+        self.axis_button.setEnabled(canvas is not None and bool(canvas.figure.axes))
+        title, _, enabled = self._primary_action()
+        self.primary_button.setText(title)
+        self.primary_button.setEnabled(enabled)
+
+    def _run_primary(self):
+        _, action, enabled = self._primary_action()
+        if enabled:
+            action()
+        self.update_primary()
+
+    def retranslate_language(self):
+        self._methods = _analysis_methods()
+        self._systems = _systems(self._methods)
+        self._nav = _nav()
+        self._titles = _titles(self._systems)
+        self.top_title.setText(self._titles[self.current_page])
+        self.axis_button.setText(tr("X/Y 轴范围", "X/Y ranges"))
+        self.axis_button.setToolTip(tr("设置 X/Y 轴上下限，应用到 Origin 导出。", "Set X/Y limits for the chart and Origin export."))
+        self._update_session_link()
+        if self.current_page == 'files':
+            self._refresh_files()
+        self.update_primary()
+
+    def _update_session_link(self):
+        self.session_link.setVisible(bool(self.records))
+        self.session_link.setText(tr('当前会话 · {n} 个文件　→', 'Current session · {n} files　→').format(n=len(self.records)))
 
     @staticmethod
     def _identity(path: str | Path) -> str:
@@ -437,7 +911,7 @@ class WorkbenchShell(QWidget):
             return os.path.normcase(os.path.abspath(path))
 
     def record_file(self, path: str | Path, method: str, status: str | None, outputs=()) -> None:
-        if method not in ('tafel', 'aurbach', 'long_ce', ''):
+        if method not in ('tafel', 'aurbach', 'long_ce', 'symmetric_cycle', 'symmetric_rate', 'full_cycling', 'full_rate', ''):
             raise ValueError(f'Unknown analysis method: {method}')
         path = Path(path)
         identity = self._identity(path)
@@ -458,6 +932,12 @@ class WorkbenchShell(QWidget):
             else:
                 record['outputs'] = existing['outputs']
             self.records[index] = record
+        self._update_session_link()
+        self.update_primary()
+        if outputs and self.stack.currentWidget() is self.preview:
+            current = self.preview.selector.currentData()
+            if current and any(self._identity(p) == self._identity(current) for p in outputs):
+                self.preview.refresh()
         if self.current_page == 'files' and not self._syncing_files:
             self.file_table.setRowCount(len(self.records))
             self.empty_label.hide()
@@ -467,6 +947,7 @@ class WorkbenchShell(QWidget):
     def _refresh_files(self) -> None:
         self.file_table.setRowCount(len(self.records))
         self.empty_label.setVisible(not self.records)
+        self.file_table.setVisible(bool(self.records))
         for row, record in enumerate(self.records):
             self._refresh_file_row(row, record)
         self._update_file_details()
@@ -474,7 +955,7 @@ class WorkbenchShell(QWidget):
     def _refresh_file_row(self, row: int, record: dict) -> None:
         path = Path(record['path'])
         method = record['method']
-        system = {'tafel': tr('通用方法', 'General methods'), 'aurbach': tr('半电池', 'Half-cell'), 'long_ce': tr('半电池', 'Half-cell')}.get(method, tr('待确认', 'Needs confirmation'))
+        system = {'tafel': tr('通用方法', 'General methods'), 'aurbach': tr('半电池', 'Half-cell'), 'long_ce': tr('半电池', 'Half-cell'), 'symmetric_cycle': tr('对称电池', 'Symmetric cell'), 'symmetric_rate': tr('对称电池', 'Symmetric cell'), 'full_cycling': tr('全电池', 'Full cell'), 'full_rate': tr('全电池', 'Full cell')}.get(method, tr('待确认', 'Needs confirmation'))
         values = (path.name, str(path), path.suffix.upper().lstrip('.') or '—', system,
                   self._titles.get(method, tr('待确认', 'Needs confirmation')), _display_status(record['status']))
         for col, value in enumerate(values):
@@ -486,8 +967,12 @@ class WorkbenchShell(QWidget):
 
     def _update_file_details(self) -> None:
         row = self.file_table.currentRow()
-        if 0 <= row < len(self.records):
+        selected = 0 <= row < len(self.records)
+        self.file_table.setVisible(bool(self.records))
+        self.outputs_title.setVisible(selected)
+        self.file_details.setVisible(selected)
+        if selected:
             outputs = self.records[row]['outputs']
-            self.file_details.setPlainText('\n'.join(outputs) if outputs else tr('暂无关联结果。', 'No associated outputs.'))
+            self.file_details.setPlainText('\n'.join((self.records[row]['path'], *outputs)))
         else:
             self.file_details.clear()

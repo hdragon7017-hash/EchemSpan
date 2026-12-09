@@ -9,11 +9,14 @@ from dataclasses import dataclass
 from math import isclose, isfinite
 from pathlib import Path
 import re
-from zipfile import BadZipFile, ZipFile
+from zipfile import BadZipFile
 from xml.etree import ElementTree as ET
 
 import numpy as np
 from openpyxl import load_workbook
+
+from land_cex import CexError, CexStep, read_cex_steps
+from ndax_program import read_ndax_step_xml
 
 
 class CEError(ValueError):
@@ -87,17 +90,7 @@ def _field(node, path: str, scale: float = 1.0) -> float | None:
 
 
 def _program(source: Path) -> tuple[_ProgramStep, ...]:
-    with ZipFile(source) as archive:
-        raw = archive.read("Step.xml")
-    declaration = re.search(br'encoding\s*=\s*["\x27]([^"\x27]+)', raw[:256], re.I)
-    declared = declaration.group(1).decode("ascii") if declaration else "utf-8"
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
-        encoding = "utf-16"
-    elif declared.lower().replace("-", "") in ("gb2312", "gbk", "gb18030"):
-        encoding = "gb18030"
-    else:
-        encoding = declared
-    root = ET.fromstring(raw.decode(encoding))
+    root = read_ndax_step_xml(source)
     nodes = root.findall("./config/Step_Info/*")
     if not nodes:
         raise CEError(tr('NDAX 缺少测试程序工步，请提供包含工步信息的原始文件。', 'The NDAX file lacks programmed steps. Provide the original file with step information.'))
@@ -335,7 +328,8 @@ def _activation(cycles: tuple[Cycle, ...], program: tuple[_ProgramStep, ...],
              b_dep=formal.deposition.number, b_strip=formal.stripping.number, b_current=b_current), formal
 
 
-def _read_ndax(source: Path) -> CESample:
+def _read_ndax_with_frame(source: Path):
+    """Read once and return both the paired cycles and their underlying records."""
     try:
         import NewareNDA
 
@@ -362,7 +356,112 @@ def _read_ndax(source: Path) -> CESample:
         "For Li‖Cu, discharge is plating and charge is stripping. The program has {loops} recognized loops; "
         "{cycles} complete or incomplete step pairs were recorded. {reason}",
     ).format(loops=len(loops), cycles=len(cycles), reason=reason)
-    return CESample(source, cycles, activation, reason, current, target, planned, summary)
+    return CESample(source, cycles, activation, reason, current, target, planned, summary), frame
+
+
+def _read_ndax(source: Path) -> CESample:
+    return _read_ndax_with_frame(source)[0]
+
+
+RAW_CYCLING_SUFFIXES = frozenset({".ndax", ".cex"})
+
+
+def _land_pair(plating: CexStep | None, stripping: CexStep | None) -> Cycle:
+    def capacity(step: CexStep | None) -> float | None:
+        return float(step.capacity_mah[-1]) if step is not None and len(step.capacity_mah) else None
+
+    dep, strip = capacity(plating), capacity(stripping)
+    issues = []
+    if plating is None or stripping is None:
+        issues.append(tr("沉积–剥离工步未配对", "Incomplete plating–stripping pair"))
+    issues.extend(step.issue for step in (plating, stripping) if step is not None and step.issue)
+    if dep is not None and dep <= 0:
+        issues.append(tr("沉积容量不大于零", "Plating capacity is not positive"))
+    ce = 100 * strip / dep if not issues and dep is not None and strip is not None else None
+    if ce is not None and ce > 100:
+        issues.append(tr("效率大于 100%，需复核", "Efficiency exceeds 100%; review"))
+    marker = plating.cycle_marker + 1 if plating is not None else stripping.cycle_marker
+    return Cycle(marker, plating.number if plating else None, stripping.number if stripping else None,
+                 dep, strip, ce, "；".join(dict.fromkeys(issues)),
+                 plating.program_step if plating else None, stripping.program_step if stripping else None)
+
+
+def _land_activation(cycles: list[Cycle], by_step: dict[int, CexStep]) -> tuple[int | None, float | None, str]:
+    complete = tuple(c for c in cycles if c.ce_percent is not None)
+    pairs = [(c.deposition_program_step, c.stripping_program_step) for c in complete]
+    transitions = [index for index in range(1, len(pairs)) if pairs[index] != pairs[index - 1]]
+    if len(transitions) == 1:
+        count = transitions[0]
+        initial, formal = pairs[0], pairs[count]
+        initial_steps = [by_step[c.deposition_step] for c in complete[:count]]
+        first_formal_steps = [by_step[c.deposition_step] for c in complete[count:count + 3]]
+        durations = [step.duration_s for step in first_formal_steps]
+        if (3 <= count <= 5 and len(pairs) >= count + 2 and min(formal) > max(initial)
+                and all(c.ce_percent is not None for c in cycles[:count])
+                and all(c.instrument_cycle == index for index, c in enumerate(cycles[:count + 1], 1))
+                and all(abs(step.voltage_v[-1] - .01) < .002 for step in initial_steps)
+                and min(durations) > 0 and max(durations) - min(durations) < max(.5, .001 * max(durations))):
+            current = float(np.median([by_step[c.deposition_step].current_ma for c in complete[count:]]))
+            return count, current, tr(
+                "CEX 前 {count} 圈的沉积终止电压约 0.01 V，随后切换至固定时长的沉积，已识别为活化。",
+                "Detected {count} activation cycles ending plating near 0.01 V before the switch to timed plating.",
+            ).format(count=count)
+    return None, None, tr("CEX 工步未给出明确活化边界，请确认活化圈数。",
+                          "The CEX step records do not establish an activation boundary. Confirm the activation count.")
+
+
+def _read_land_cex(source: Path, *, include_frame=False):
+    try:
+        steps = read_cex_steps(source)
+    except (OSError, CexError) as exc:
+        raise CEError(str(exc)) from exc
+    cycles = []
+    plating = None
+    for step in steps:
+        if step.plating:
+            if plating is not None:
+                cycles.append(_land_pair(plating, None))
+            plating = step
+            continue
+        # LAND advances the cycle marker on the charge transition, so
+        # stripping uses the following marker relative to its plating step.
+        if plating is not None and step.cycle_marker != plating.cycle_marker + 1:
+            cycles.append(_land_pair(plating, None))
+            plating = None
+        cycles.append(_land_pair(plating, step))
+        plating = None
+    if plating is not None:
+        cycles.append(_land_pair(plating, None))
+    if not any(c.ce_percent is not None for c in cycles):
+        raise CEError(tr("CEX 没有可核实的完整沉积–剥离循环。", "The CEX file has no verifiable plating–stripping cycle."))
+    if any(b.instrument_cycle <= a.instrument_cycle for a, b in zip(cycles, cycles[1:])):
+        raise CEError(tr("CEX 循环标记重复或回退，无法可靠配对。", "CEX cycle markers repeat or reverse; pairing is ambiguous."))
+    by_step = {step.number: step for step in steps}
+    activation, current, reason = _land_activation(cycles, by_step)
+    summary = tr("蓝电 CEX。放电为沉积，充电为剥离。记录了 {count} 个完整或不完整循环。{reason}",
+                 "LAND CEX. Discharge is plating and charge is stripping. Recorded {count} complete or incomplete cycles. {reason}").format(
+                     count=len(cycles), reason=reason)
+    sample = CESample(source, tuple(cycles), activation, reason, current, None, None, summary)
+    if not include_frame:
+        return sample
+    import pandas as pd
+
+    segments = [step for step in steps if not step.issue and len(step.capacity_mah)]
+    frame = pd.DataFrame({
+        "Step": np.repeat([step.number for step in segments], [len(step.capacity_mah) for step in segments]),
+        "Status": np.repeat(["CC_DChg" if step.plating else "CC_Chg" for step in segments],
+                            [len(step.capacity_mah) for step in segments]),
+        "Voltage": np.concatenate([step.voltage_v for step in segments]),
+        "Discharge_Capacity(mAh)": np.concatenate([step.capacity_mah if step.plating else np.zeros_like(step.capacity_mah) for step in segments]),
+        "Charge_Capacity(mAh)": np.concatenate([step.capacity_mah if not step.plating else np.zeros_like(step.capacity_mah) for step in segments]),
+    })
+    return sample, frame
+
+
+def read_cycling_records(source: Path):
+    if source.suffix.lower() == ".cex":
+        return _read_land_cex(source, include_frame=True)
+    return _read_ndax_with_frame(source)
 
 
 _CYCLE_NAMES = {"循环序号", "循环号", "循环编号", "循环数", "循环", "cyclenumber",
@@ -533,18 +632,18 @@ def read_sample(path: str | Path) -> CESample:
     if not source.is_file():
         raise CEError(tr("文件不存在或不可读：{source}", "File not found or unreadable: {source}").format(source=source))
     suffix = source.suffix.lower()
-    if suffix == ".cex":
-        raise CEError(tr('请先用蓝电官方软件将 CEX 导出为含循环号、容量或效率的 CSV/XLSX 循环汇总表。', 'Export the CEX file with LAND software as a CSV/XLSX cycle summary containing cycle numbers and capacities or efficiency.'))
     try:
         if suffix == ".ndax":
             return _read_ndax(source)
+        if suffix == ".cex":
+            return _read_land_cex(source)
         if suffix in (".csv", ".xlsx"):
             return _read_table(source)
     except CEError:
         raise
     except (OSError, ValueError, TypeError, UnicodeError, BadZipFile) as exc:
         raise CEError(tr("读取数据文件失败：{error}", "Could not read data file: {error}").format(error=exc)) from exc
-    raise CEError(tr('请选择 Neware NDAX，或蓝电官方导出的 CSV/XLSX 循环汇总表。', 'Choose Neware NDAX or a LAND-exported CSV/XLSX cycle summary.'))
+    raise CEError(tr('请选择新威 NDAX、蓝电 CEX 或 CSV／XLSX 循环汇总表。', 'Choose a Neware NDAX, LAND CEX or CSV/XLSX cycle summary.'))
 
 
 def formal_cycles(sample: CESample, activation_count: int) -> tuple[tuple[int, Cycle], ...]:

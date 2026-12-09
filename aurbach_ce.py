@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from i18n import tr
+from ndax_program import read_ndax_step_xml
+from origin_output import origin_session, publish_origin_pair
+from origin_plot_style import set_frame_width, set_line_width
+from plot_limits import apply_origin_limits
 
 from argparse import ArgumentParser
 from dataclasses import dataclass
@@ -12,7 +16,6 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
-from zipfile import ZipFile
 
 import numpy as np
 
@@ -92,8 +95,7 @@ class AurbachResult:
 
 
 def _read_program(source: Path) -> list[ProgramStep]:
-    with ZipFile(source) as archive:
-        root = ET.fromstring(archive.read("Step.xml"))
+    root = read_ndax_step_xml(source)
     steps = root.findall("./config/Step_Info/*")
     if not steps:
         raise AurbachError(tr('NDAX 中缺少用于核对 Aurbach 协议的 Step.xml 工步配置。', 'The NDAX file lacks Step.xml protocol settings required to verify Aurbach CE.'))
@@ -443,50 +445,46 @@ def _render_thesis_preview(svg: Path, preview: Path) -> None:
         raise AurbachError(tr('Origin 预览 PNG 保存失败。', 'The PNG preview could not be saved.'))
 
 
-def _write_origin(project, preview, result, template, sample, area_cm2) -> None:
+def _write_origin(project, preview, result, template, sample, area_cm2, limits=None) -> None:
     import originpro as op
     from PIL import Image
-    from tafel_origin_export import ORIGIN_EXPORT_LOCK
 
-    if not op.oext:
-        raise AurbachError(tr('请在外部分析器中使用独立的 Origin 会话导出。', 'Export through an independent Origin session.'))
     native_preview = preview.with_suffix(".svg") if template == DEFAULT_TEMPLATE else preview
-    with ORIGIN_EXPORT_LOCK:
-        try:
-            op.set_show(False)
-            op.new()
-            curve = op.new_sheet("w", lname="Aurbach CE Data")
-            curve.get_book().name = "AurbachData"
-            curve.name = "Curve"
-            curve.from_list(0, (result.time_s / 3600).tolist(), lname="Time", units="h", axis="X")
-            curve.from_list(1, result.voltage_v.tolist(), lname="Voltage", units="V", axis="Y")
-            curve.from_list(2, result.time_s.tolist(), lname="Elapsed after initial rest", units="s")
-            _write_audit(curve.get_book(), result, template, area_cm2)
+    with origin_session(op, AurbachError):
+        op.new()
+        curve = op.new_sheet("w", lname="Aurbach CE Data")
+        curve.get_book().name = "AurbachData"
+        curve.name = "Curve"
+        curve.from_list(0, (result.time_s / 3600).tolist(), lname="Time", units="h", axis="X")
+        curve.from_list(1, result.voltage_v.tolist(), lname="Voltage", units="V", axis="Y")
+        curve.from_list(2, result.time_s.tolist(), lname="Elapsed after initial rest", units="s")
+        _write_audit(curve.get_book(), result, template, area_cm2)
 
-            graph = op.new_graph(lname="Aurbach CE", template=str(template))
-            if not graph or len(graph) != 1:
-                raise AurbachError(tr('请选择可打开的单图层二维 Origin .otpu 模板。', 'Choose a valid single-layer 2D Origin .otpu template.'))
-            graph.name = "AurbachCE"
-            layer = graph[0]
-            if layer.plot_list():
-                raise AurbachError(tr('Origin 模板应保存为不包含数据绑定的 .otpu。', 'The Origin .otpu template must not contain data bindings.'))
-            if not layer.add_plot(curve, colx=0, coly=1, type="l"):
-                raise AurbachError(tr('Origin 无法向该模板添加时间–电压曲线。', 'Origin could not add the time–voltage curve to this template.'))
-            graph.activate()
-            if template == DEFAULT_TEMPLATE:
-                for name in ("XB", "YL", "Legend", "AurbachCEValue", "AurbachCurrent",
-                             "AurbachReservoir", "AurbachCycling"):
-                    layer.lt_exec(f"{name}.font=font(Times New Roman);")
-                for axis in ("x", "y", "x2", "y2"):
-                    layer.lt_exec(f"layer.{axis}.label.font=font(Times New Roman);")
-            _adapt_axes(layer, result)
-            _set_graph_labels(layer, sample, result, area_cm2)
-            if not op.save(str(project)) or not project.is_file():
-                raise AurbachError(tr('Origin 保存 OPJU 失败。', 'Origin could not save the OPJU project.'))
-            if not graph.save_fig(str(native_preview), width=1600) or not native_preview.is_file():
-                raise AurbachError(tr('Origin 导出图形预览失败。', 'Origin could not export the plot preview.'))
-        finally:
-            op.exit()
+        graph = op.new_graph(lname="Aurbach CE", template=str(template))
+        if not graph or len(graph) != 1:
+            raise AurbachError(tr('请选择可打开的单图层二维 Origin .otpu 模板。', 'Choose a valid single-layer 2D Origin .otpu template.'))
+        graph.name = "AurbachCE"
+        layer = graph[0]
+        if layer.plot_list():
+            raise AurbachError(tr('Origin 模板应保存为不包含数据绑定的 .otpu。', 'The Origin .otpu template must not contain data bindings.'))
+        if not layer.add_plot(curve, colx=0, coly=1, type="l"):
+            raise AurbachError(tr('Origin 无法向该模板添加时间–电压曲线。', 'Origin could not add the time–voltage curve to this template.'))
+        graph.activate()
+        set_line_width(layer, 1)
+        set_frame_width(layer)
+        if template == DEFAULT_TEMPLATE:
+            for name in ("XB", "YL", "Legend", "AurbachCEValue", "AurbachCurrent",
+                         "AurbachReservoir", "AurbachCycling"):
+                layer.lt_exec(f"{name}.font=font(Times New Roman);")
+            for axis in ("x", "y", "x2", "y2"):
+                layer.lt_exec(f"layer.{axis}.label.font=font(Times New Roman);")
+        _adapt_axes(layer, result)
+        apply_origin_limits(layer, limits)
+        _set_graph_labels(layer, sample, result, area_cm2)
+        if not op.save(str(project)) or not project.is_file():
+            raise AurbachError(tr('Origin 保存 OPJU 失败。', 'Origin could not save the OPJU project.'))
+        if not graph.save_fig(str(native_preview), width=1600) or not native_preview.is_file():
+            raise AurbachError(tr('Origin 导出图形预览失败。', 'Origin could not export the plot preview.'))
     if native_preview != preview:
         _render_thesis_preview(native_preview, preview)
         return
@@ -505,13 +503,15 @@ def export_origin_project(
     sample_name: str | None = None,
     template: Path | None = None,
     area_cm2: float | None = None,
+    limits=None,
+    overwrite=False,
 ) -> tuple[Path, Path]:
     project = Path(destination).resolve()
     preview = project.with_suffix(".png")
     template = Path(template).resolve() if template is not None else DEFAULT_TEMPLATE
     if project.suffix.lower() != ".opju" or not project.parent.is_dir():
         raise AurbachError(tr('请选择存在的导出目录及 .opju 文件名。', 'Choose an existing output folder and an .opju filename.'))
-    if project.exists() or preview.exists():
+    if not overwrite and (project.exists() or preview.exists()):
         raise AurbachError(tr('同名 OPJU 或 PNG 已存在，请选择新的文件名。', 'An OPJU or PNG with this name already exists. Choose a new filename.'))
     if template.suffix.lower() != ".otpu" or not template.is_file():
         raise AurbachError(tr('请选择存在的 Origin .otpu 绘图模板。', 'Choose an existing Origin .otpu graph template.'))
@@ -522,13 +522,8 @@ def export_origin_project(
         with TemporaryDirectory(prefix=".aurbach-", dir=project.parent) as staging:
             stage_project = Path(staging) / project.name
             stage_preview = Path(staging) / preview.name
-            _write_origin(stage_project, stage_preview, result, template, sample, area_cm2)
-            stage_preview.rename(preview)
-            try:
-                stage_project.rename(project)
-            except OSError:
-                preview.unlink()
-                raise
+            _write_origin(stage_project, stage_preview, result, template, sample, area_cm2, **({"limits": limits} if limits else {}))
+            publish_origin_pair(stage_project, stage_preview, project, preview, overwrite=overwrite)
     except AurbachError:
         raise
     except Exception as exc:

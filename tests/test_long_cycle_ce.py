@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from struct import pack
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -199,6 +200,47 @@ class LongCycleCETests(unittest.TestCase):
         source.write_bytes(b"binary")
         with self.assertRaisesRegex(CEError, "蓝电官方软件"):
             read_sample(source)
+
+    def test_native_cex_pairs_after_activation_and_retains_profiles(self):
+        from cycle_profiles import read_profiles
+
+        header = bytearray(64)
+        header[:8] = bytes.fromhex("10 11 09 88 01 00 04 00")
+        header[24:28] = bytes.fromhex("05 e0 0a c0")
+        payload = bytearray(header)
+        clock = 0
+
+        def branch(cycle, step, plating, current_range, voltage):
+            nonlocal clock
+            mode = 2 if plating else 3
+            payload.extend(pack("<IIII", 0xFFFFCCCC, 0x44, int(plating), cycle << 16 | 0x8000 | step))
+            payload.extend(pack("<IIII", 0xFFFFCCCC, 0x22, current_range << 8 | mode, 0))
+            current_ma = 1 if current_range == 5 else 10
+            tick = (9_000 if plating else 8_100) * (10 if current_range == 5 else 1)
+            for index in range(5):
+                capacity_ah = current_ma * index * tick / 100 / 3600 / 1000
+                payload.extend(pack("<Ihhff", clock + index * tick, voltage,
+                                    -32256 if plating else 32256, capacity_ah, 0))
+            clock += 4 * tick + 1
+
+        for cycle in range(6):
+            activation = cycle < 3
+            branch(cycle, 3 if activation else 8, True, 5 if activation else 4, 64 if activation else -100)
+            branch(cycle + 1, 5 if activation else 10, False, 5 if activation else 4, 6451)
+        source = self.root / "native.cex"
+        source.write_bytes(payload)
+
+        sample = read_sample(source)
+        self.assertEqual(sample.activation_count, 3)
+        self.assertEqual(sample.current_ma, 10)
+        formal = formal_cycles(sample, sample.activation_count)
+        self.assertEqual([cycle.instrument_cycle for _, cycle in formal], [4, 5, 6])
+        self.assertAlmostEqual(formal[0][1].ce_percent, 90, places=4)
+        self.assertIsNone(formal[-1][1].ce_percent)
+        profiles = read_profiles(source, cycles=(1,))
+        self.assertAlmostEqual(profiles.curves[0].stripping.voltage_v[-1], 1., places=3)
+        self.assertLess(profiles.curves[0].plating.voltage_v[-1], 0.)
+        self.assertAlmostEqual(profiles.curves[0].plating.capacity_mah[-1], 1., places=6)
 
     def test_step_xml_encodings(self):
         source = self.root / "program.ndax"

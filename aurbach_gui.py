@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from i18n import tr
+from origin_output import confirm_origin_output, normalize_destination, origin_file_dialog
 
 import math
 from pathlib import Path
@@ -21,10 +22,11 @@ class AurbachWorker(QThread):
     failed = pyqtSignal(str)
 
     def __init__(self, source: Path, destination: Path, sample: str | None,
-                 template: Path | None, area: float | None, parent: QWidget) -> None:
+                 template: Path | None, area: float | None, parent: QWidget, *, overwrite=False) -> None:
         super().__init__(parent)
         self.source, self.destination = source, destination
         self.sample, self.template, self.area = sample, template, area
+        self.overwrite = overwrite
 
     def run(self) -> None:
         try:
@@ -32,7 +34,7 @@ class AurbachWorker(QThread):
             result = process_ndax(self.source)
             project, preview = export_origin_project(
                 self.destination, result, sample_name=self.sample,
-                template=self.template, area_cm2=self.area,
+                template=self.template, area_cm2=self.area, overwrite=self.overwrite,
             )
             self.succeeded.emit(result, str(project), str(preview))
         except Exception as exc:
@@ -48,6 +50,7 @@ class AurbachDialog(QDialog):
         self.resize(720, 410)
         self.worker: AurbachWorker | None = None
         self.preview_path: Path | None = None
+        self._origin_paths = {}
         layout = QVBoxLayout(self)
         self.inputs = QWidget(self)
         form = QFormLayout(self.inputs)
@@ -102,6 +105,8 @@ class AurbachDialog(QDialog):
         previous = self.source_input.text().strip()
         sample = self.sample_input.text().strip()
         self.source_input.setText(str(path))
+        if previous and Path(previous).resolve() != path.resolve():
+            self.destination_input.setText(str(self._origin_paths.get(path.resolve(), "")))
         if not sample or (previous and sample == Path(previous).stem):
             self.sample_input.setText(path.stem)
 
@@ -113,14 +118,11 @@ class AurbachDialog(QDialog):
     def choose_destination(self) -> None:
         source = self.source_input.text().strip()
         default = str(Path(source).with_suffix('.opju')) if source else "AurbachCE.opju"
-        candidate = Path(default)
-        index = 1
-        while candidate.exists() or candidate.with_suffix('.png').exists():
-            candidate = Path(default).with_name(f"{Path(default).stem}_{index}.opju")
-            index += 1
-        path, _ = QFileDialog.getSaveFileName(self, tr('保存 Origin 项目', 'Save Origin project'), str(candidate), tr('Origin 项目 (*.opju)', 'Origin projects (*.opju)'))
+        key = Path(source).resolve() if source else None
+        candidate = self.destination_input.text().strip() or self._origin_paths.get(key, default)
+        path = origin_file_dialog(self, tr('保存 Origin 项目', 'Save Origin project'), candidate)
         if path:
-            self.destination_input.setText(path if Path(path).suffix.lower() == '.opju' else str(Path(path).with_suffix('.opju')))
+            self.destination_input.setText(str(path))
 
     def start_export(self) -> None:
         if self.worker is not None:
@@ -150,22 +152,22 @@ class AurbachDialog(QDialog):
         output_text = self.destination_input.text().strip()
         if not output_text:
             return
-        destination = Path(output_text)
-        if destination.suffix.lower() != '.opju':
-            destination = destination.with_suffix('.opju')
+        destination = normalize_destination(output_text)
+        if str(destination) != output_text:
             self.destination_input.setText(str(destination))
         if not destination.parent.is_dir():
             self._error(tr('输出目录不存在。', 'The output directory does not exist.'))
             return
-        if destination.exists() or destination.with_suffix('.png').exists():
-            self._error(tr('项目或同名 PNG 已存在，请选择新文件名。', 'An OPJU project or PNG with this name already exists. Choose a new name.'))
+        overwrite = confirm_origin_output(self, destination)
+        if overwrite is None:
             return
         self.preview_path = None
         self.preview_button.setEnabled(False)
         self.inputs.setEnabled(False)
         self.run_button.setEnabled(False)
         self.status.setText(tr('正在处理 NDAX 并生成 Origin 项目，请稍候…', 'Processing NDAX and creating the Origin project…'))
-        worker = AurbachWorker(source, destination, self.sample_input.text().strip() or None, template, area, self)
+        worker = AurbachWorker(source, destination, self.sample_input.text().strip() or None, template, area, self,
+                               overwrite=overwrite)
         self.worker = worker
         worker.succeeded.connect(self._succeeded)
         worker.failed.connect(self._failed)
@@ -173,6 +175,8 @@ class AurbachDialog(QDialog):
         worker.start()
 
     def _succeeded(self, result: object, project: str, preview: str) -> None:
+        self._origin_paths[Path(self.source_input.text()).resolve()] = Path(project)
+        self.destination_input.setText(project)
         self.preview_path = Path(preview)
         self.preview_button.setEnabled(self.preview_path.is_file())
         self.status.setText(
@@ -257,13 +261,15 @@ class AurbachWorkspaceWorker(QThread):
     failed = pyqtSignal(str)
 
     def __init__(self, source: Path, destination: Path | None, sample: str | None,
-                 template: Path | None, area: float | None, parent: QWidget) -> None:
+                 template: Path | None, area: float | None, parent: QWidget, limits=None, *, overwrite=False) -> None:
         super().__init__(parent)
         self.source = source
         self.destination = destination
         self.sample = sample
         self.template = template
         self.area = area
+        self.limits = limits
+        self.overwrite = overwrite
 
     def run(self) -> None:
         try:
@@ -274,7 +280,7 @@ class AurbachWorkspaceWorker(QThread):
             if self.destination is not None:
                 project, preview = export_origin_project(
                     self.destination, result, sample_name=self.sample,
-                    template=self.template, area_cm2=self.area,
+                    template=self.template, area_cm2=self.area, limits=self.limits, overwrite=self.overwrite,
                 )
                 self.exported.emit(str(project), str(preview))
         except Exception as exc:
@@ -284,6 +290,7 @@ class AurbachWorkspaceWorker(QThread):
 class AurbachWorkspace(QWidget):
     """Embedded Aurbach analysis with separate curve, result, and export views."""
 
+    availability_changed = pyqtSignal()
     file_state_changed = pyqtSignal(str, str, object)
 
     # These controls use the same dialogs and preview as the legacy interface.
@@ -298,6 +305,7 @@ class AurbachWorkspace(QWidget):
         super().__init__(parent)
         self.worker: AurbachWorkspaceWorker | None = None
         self.preview_path: Path | None = None
+        self._origin_paths = {}
         self.result = None
         self._source_path: Path | None = None
         self._result_source: Path | None = None
@@ -310,10 +318,6 @@ class AurbachWorkspace(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
-        title = QLabel("Aurbach CE")
-        title.setStyleSheet("font-size: 20pt; font-weight: 700; color: #14243c;")
-        layout.addWidget(title)
-
         source_row = QHBoxLayout()
         self.source_input = QLineEdit()
         self.source_input.setReadOnly(True)
@@ -323,18 +327,20 @@ class AurbachWorkspace(QWidget):
         source_row.addWidget(self.source_input, 1)
         source_row.addWidget(self.source_button)
         layout.addLayout(source_row)
+        self.source_input.hide()
+        self.source_button.hide()
 
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
 
         curve_page = QWidget()
         curve_layout = QHBoxLayout(curve_page)
-        curve_layout.setContentsMargins(6, 8, 6, 6)
+        curve_layout.setContentsMargins(10, 10, 10, 10)
         curve_layout.setSpacing(12)
         plot_panel = QWidget()
         plot_layout = QVBoxLayout(plot_panel)
         plot_layout.setContentsMargins(0, 0, 0, 0)
-        plot_layout.setSpacing(2)
+        plot_layout.setSpacing(6)
         self.figure = Figure(constrained_layout=True)
         self.canvas = TafelFigureCanvas(self.figure)
         self.axes = self.figure.add_subplot(111)
@@ -344,13 +350,11 @@ class AurbachWorkspace(QWidget):
         curve_layout.addWidget(plot_panel, 1)
 
         self.inputs = QGroupBox(tr('分析参数', 'Analysis parameters'))
-        self.inputs.setMinimumWidth(235)
-        self.inputs.setMaximumWidth(285)
+        self.inputs.setMinimumWidth(200)
+        self.inputs.setMaximumWidth(252)
         parameters = QVBoxLayout(self.inputs)
-        info = QLabel(tr('自动核对储锂、定容量循环与最终剥离工步。', 'Automatically check the reservoir, fixed-capacity cycles and final stripping steps.'))
-        info.setWordWrap(True)
-        parameters.addWidget(info)
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.sample_input = QLineEdit()
         self.sample_input.setPlaceholderText(tr('可选，默认使用文件名', 'Optional; defaults to filename'))
         self.area_input = QLineEdit()
@@ -361,14 +365,15 @@ class AurbachWorkspace(QWidget):
         self.analyze_button = QPushButton(tr('分析并绘图', 'Analyze and plot'))
         style_button(self.analyze_button, "primary")
         self.analyze_button.clicked.connect(self.start_analysis)
-        parameters.addWidget(self.analyze_button)
+        self.analyze_button.hide()
         self.analyze_export_button = QPushButton(tr('处理并导出 Origin…', 'Analyze and export to Origin…'))
         self.analyze_export_button.clicked.connect(self.start_export)
-        parameters.addWidget(self.analyze_export_button)
+        self.analyze_export_button.hide()
         self.status = QLabel(tr('选择文件后开始分析。', 'Choose a file to begin analysis.'))
         self.status.setWordWrap(True)
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        parameters.addWidget(self.status)
+        self.status.setObjectName("resultCard")
+        plot_layout.addWidget(self.status)
         parameters.addStretch(1)
         curve_layout.addWidget(self.inputs)
         self.tabs.addTab(curve_page, tr('曲线与参数', 'Curve and parameters'))
@@ -412,10 +417,19 @@ class AurbachWorkspace(QWidget):
         self.preview_button.clicked.connect(self.show_preview)
         export_layout.addWidget(self.preview_button)
         export_layout.addStretch(1)
+        from tafel_ui import add_inspector_toggle
+        add_inspector_toggle(self.tabs, self.inputs)
         self.tabs.addTab(export_page, tr('导出', 'Export'))
         self._redraw()
 
     def set_source_path(self, path: Path) -> bool:
+        if not self._select_source(path):
+            return False
+        if self.result is None and self.worker is None:
+            self.start_analysis()
+        return True
+
+    def _select_source(self, path: Path) -> bool:
         if self.worker is not None:
             self._error(tr('正在处理，请等待完成后再更换文件。', 'Wait for the current operation before changing files.'))
             return False
@@ -427,14 +441,16 @@ class AurbachWorkspace(QWidget):
         self.result = None
         self._outputs = ()
         self.preview_path = None
+        self.source_input.show()
+        self.source_button.show()
         self.source_input.setText(str(source))
         self.sample_input.setText(source.stem)
         self.sample_input.setCursorPosition(0)
         self.sample_input.setToolTip(source.stem)
         self.area_input.clear()
-        self.destination_input.clear()
+        self.destination_input.setText(str(self._origin_paths.get(source, "")))
         self.preview_button.setEnabled(False)
-        self.status.setText(tr('已选择文件，点击“分析并绘图”。', 'File selected. Click “Analyze and plot”.'))
+        self.status.setText(tr("待分析", "Ready to analyze"))
         self.result_label.setText(tr('分析完成后显示计算结果和工步依据。', 'Results and step details appear after analysis.'))
         self.export_status.setText(tr('尚未导出。', 'Not yet exported.'))
         self.tabs.setCurrentIndex(0)
@@ -447,16 +463,18 @@ class AurbachWorkspace(QWidget):
 
     def _redraw(self) -> None:
         self.axes.clear()
-        self.axes.set_xlabel("Time (h)")
-        self.axes.set_ylabel("Voltage (V)")
+        self.axes.set_xlabel(tr("总时间 (h)", "Time (h)"))
+        self.axes.set_ylabel(tr("电压 (V)", "Voltage (V)"))
         if self.result is None:
-            self.axes.text(0.5, 0.5, "Select a file and analyze", transform=self.axes.transAxes,
+            message = self.status.text() if self._source_path else tr("导入 NDAX 后查看时间–电压曲线", "Import NDAX to view the time–voltage curve")
+            self.axes.text(0.5, 0.5, message, transform=self.axes.transAxes,
                            ha="center", va="center", color="#64748b")
         else:
             self.axes.plot(self.result.time_s / 3600, self.result.voltage_v,
                            color="#c36537", linewidth=1.4)
             self.axes.set_xlim(left=0)
-        self.axes.grid(True, color="#e5ebf3", linewidth=0.7)
+        self.axes.spines[['top', 'right']].set_visible(False)
+        self.axes.grid(True, axis="y", color="#dce6e1", linewidth=0.7)
         self.canvas.draw_idle()
 
     def _source(self) -> Path | None:
@@ -466,7 +484,7 @@ class AurbachWorkspace(QWidget):
             return None
         return source
 
-    def _export_settings(self) -> tuple[Path, Path | None, float | None] | None:
+    def _export_settings(self) -> tuple[Path, Path | None, float | None, bool] | None:
         template_text = self.template_input.text().strip()
         template = Path(template_text) if template_text else None
         if template is not None and (not template.is_file() or template.suffix.lower() != ".otpu"):
@@ -487,17 +505,16 @@ class AurbachWorkspace(QWidget):
         output = self.destination_input.text().strip()
         if not output:
             return None
-        destination = Path(output)
-        if destination.suffix.lower() != ".opju":
-            destination = destination.with_suffix(".opju")
+        destination = normalize_destination(output)
+        if str(destination) != output:
             self.destination_input.setText(str(destination))
         if not destination.parent.is_dir():
             self._error(tr('输出目录不存在。', 'The output directory does not exist.'))
             return None
-        if destination.exists() or destination.with_suffix(".png").exists():
-            self._error(tr('项目或同名 PNG 已存在，请选择新文件名。', 'An OPJU project or PNG with this name already exists. Choose a new name.'))
+        overwrite = confirm_origin_output(self, destination)
+        if overwrite is None:
             return None
-        return destination, template, area
+        return destination, template, area, overwrite
 
     def start_analysis(self) -> None:
         if self.worker is not None:
@@ -517,7 +534,7 @@ class AurbachWorkspace(QWidget):
             self._start_worker(source, *settings)
 
     def _start_worker(self, source: Path, destination: Path | None,
-                      template: Path | None, area: float | None) -> None:
+                      template: Path | None, area: float | None, overwrite=False) -> None:
         self._work_source = source
         self._exporting = destination is not None
         self.result = None
@@ -527,7 +544,6 @@ class AurbachWorkspace(QWidget):
         self.preview_button.setEnabled(False)
         self.result_label.setText(tr('分析完成后显示计算结果和工步依据。', 'Results and step details appear after analysis.'))
         self.export_status.setText(tr('尚未导出。', 'Not yet exported.'))
-        self._redraw()
         self.source_button.setEnabled(False)
         self.inputs.setEnabled(False)
         self.export_inputs.setEnabled(False)
@@ -537,9 +553,12 @@ class AurbachWorkspace(QWidget):
             self.export_status.setText(tr('正在处理并导出 Origin，请稍候…', 'Processing data and exporting to Origin…'))
         self.file_state_changed.emit(str(source), "处理中", self._outputs)
         worker = AurbachWorkspaceWorker(
-            source, destination, self.sample_input.text().strip() or None, template, area, self,
+            source, destination, self.sample_input.text().strip() or None, template, area, self, self.canvas.plot_limits,
+            overwrite=overwrite,
         )
         self.worker = worker
+        self._redraw()
+        self.availability_changed.emit()
         worker.analyzed.connect(self._analyzed)
         worker.exported.connect(self._exported)
         worker.failed.connect(self._failed)
@@ -550,6 +569,20 @@ class AurbachWorkspace(QWidget):
         self.result = result
         self._result_source = self._work_source
         self._redraw()
+        self._show_result_details(result)
+        self.status.setText(tr("平均 CE　{ce:.4f}%　·　初始搁置 {rest:g} s",
+                               "Average CE　{ce:.4f}%　·　Initial rest {rest:g} s").format(ce=result.ce_percent, rest=result.removed_rest_s))
+        self.file_state_changed.emit(str(self._work_source), "已分析", self._outputs)
+
+    def retranslate_language(self):
+        limits = self.axes.get_xlim(), self.axes.get_ylim()
+        self._redraw()
+        if self.result is not None:
+            self.axes.set_xlim(limits[0])
+            self.axes.set_ylim(limits[1])
+            self._show_result_details(self.result)
+
+    def _show_result_details(self, result):
         self.result_label.setText(
             tr(
                 "平均库仑效率  {ce:.4f}%\n完成循环  {cycles} 圈\n\n"
@@ -567,12 +600,11 @@ class AurbachWorkspace(QWidget):
                      qs=result.qs_mah, qs_step=result.qs_program_step, cutoff=result.qs_cutoff_v,
                      rest=result.removed_rest_s, duration=result.duration_h)
         )
-        self.status.setText(tr("分析完成 · 平均库仑效率 {ce:.4f}%",
-                               "Analysis complete · average coulombic efficiency {ce:.4f}%").format(ce=result.ce_percent))
-        self.file_state_changed.emit(str(self._work_source), "已分析", self._outputs)
 
     def _exported(self, project: str, preview: str) -> None:
         self._outputs = (project, preview)
+        self._origin_paths[self._work_source] = Path(project)
+        self.destination_input.setText(project)
         self.preview_path = Path(preview)
         self.preview_button.setEnabled(self.preview_path.is_file())
         self.export_status.setText(tr("Origin 项目：{project}\n预览：{preview}",
@@ -594,9 +626,11 @@ class AurbachWorkspace(QWidget):
     def _finished(self) -> None:
         worker = self.worker
         self.worker = None
+        self._redraw()
         self.source_button.setEnabled(True)
         self.inputs.setEnabled(True)
         self.export_inputs.setEnabled(True)
         self.run_button.setEnabled(True)
+        self.availability_changed.emit()
         if worker is not None:
             worker.deleteLater()

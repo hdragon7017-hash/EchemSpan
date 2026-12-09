@@ -52,9 +52,10 @@ class AurbachWorkspaceTests(unittest.TestCase):
         self.assertIsNone(self.workspace.worker)
 
     def test_analysis_populates_plot_result_and_catalog(self):
-        self.assertTrue(self.workspace.set_source_path(self.source))
-        with patch("aurbach_ce.process_ndax", return_value=self.result) as process:
-            self.workspace.start_analysis()
+        with patch("aurbach_ce.process_ndax", return_value=self.result) as process, patch(
+            "aurbach_gui.QFileDialog.getOpenFileName", return_value=(str(self.source), "")
+        ):
+            self.workspace.source_button.click()
             self.wait_worker()
         process.assert_called_once_with(self.source.resolve())
         self.assertIs(self.workspace.result, self.result)
@@ -68,7 +69,7 @@ class AurbachWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(), b"source")
 
     def test_export_from_fresh_source_and_reselection_clear_stale_data(self):
-        self.workspace.set_source_path(self.source)
+        self.workspace._select_source(self.source)
         project = self.root / "result.opju"
         preview = project.with_suffix(".png")
         self.workspace.destination_input.setText(str(project))
@@ -90,7 +91,7 @@ class AurbachWorkspaceTests(unittest.TestCase):
         self.assertTrue(self.workspace.preview_button.isEnabled())
         other = self.root / "other.ndax"
         other.touch()
-        self.workspace.set_source_path(other)
+        self.workspace._select_source(other)
         self.assertIsNone(self.workspace.result)
         self.assertFalse(self.workspace.preview_button.isEnabled())
         self.assertEqual(len(self.workspace.axes.lines), 0)
@@ -98,22 +99,23 @@ class AurbachWorkspaceTests(unittest.TestCase):
         self.assertEqual(self.workspace.sample_input.text(), "other")
         self.assertEqual(self.events[-1], (str(other.resolve()), "待分析", ()))
 
-    def test_existing_outputs_and_source_change_during_worker_are_blocked(self):
-        self.workspace.set_source_path(self.source)
+    def test_declined_overwrite_and_source_change_during_worker_are_blocked(self):
+        self.workspace._select_source(self.source)
         project = self.root / "result.opju"
         project.with_suffix(".png").write_bytes(b"existing")
         self.workspace.destination_input.setText(str(project))
-        self.workspace.start_export()
+        with patch("aurbach_gui.confirm_origin_output", return_value=None) as confirm:
+            self.workspace.start_export()
         self.assertIsNone(self.workspace.worker)
-        self.assertIn("已存在", self.errors[-1])
+        confirm.assert_called_once_with(self.workspace, project)
         self.workspace.worker = object()
-        self.assertFalse(self.workspace.set_source_path(self.root / "another.ndax"))
+        self.assertFalse(self.workspace._select_source(self.root / "another.ndax"))
         self.assertEqual(self.workspace._source_path, self.source.resolve())
         self.workspace.worker = None
         self.assertEqual(project.with_suffix(".png").read_bytes(), b"existing")
 
     def test_analysis_failure_clears_result_and_reports_file_status(self):
-        self.workspace.set_source_path(self.source)
+        self.workspace._select_source(self.source)
         with patch("aurbach_ce.process_ndax", side_effect=ValueError("工步异常")):
             self.workspace.start_analysis()
             self.wait_worker()
@@ -123,7 +125,7 @@ class AurbachWorkspaceTests(unittest.TestCase):
         self.assertIn("工步异常", self.errors)
 
     def test_export_failure_keeps_new_analysis_without_claiming_output(self):
-        self.workspace.set_source_path(self.source)
+        self.workspace._select_source(self.source)
         project = self.root / "failure.opju"
         self.workspace.destination_input.setText(str(project))
         with patch("aurbach_ce.process_ndax", return_value=self.result), patch(

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from i18n import tr
+from origin_output import origin_session, publish_origin_pair
+from plot_limits import apply_origin_limits
 
 from collections import defaultdict, deque
 from colorsys import hsv_to_rgb
@@ -32,6 +34,7 @@ class CEPlotSeries:
     is_best: bool = False
     source_cycles: tuple[Cycle, ...] = ()
     style_index: int | None = None
+    first_cycle: int = 1
 
 
 class CEExportError(ValueError):
@@ -62,7 +65,7 @@ def _number(value) -> float:
 def _valid_points(item: CEPlotSeries, *, selected: bool) -> tuple[list[float], list[float]]:
     x, y = [], []
     for number, cycle in item.cycles:
-        if selected and number > item.cutoff:
+        if selected and not item.first_cycle <= number <= item.cutoff:
             continue
         ce = _number(cycle.ce_percent)
         if math.isfinite(ce):
@@ -119,8 +122,8 @@ def _validate(series: Sequence[CEPlotSeries]) -> None:
             type(item.style_index) is not int or item.style_index < 0
         ):
             raise CEExportError(tr('{name} 的绘图配色无效。', '{name} has an invalid plot color.').format(name=item.name))
-        if not isinstance(item.cutoff, int) or isinstance(item.cutoff, bool) or item.cutoff < 1:
-            raise CEExportError(tr('{name} 的展示截止圈必须是正整数。', '{name} must have a positive integer endpoint.').format(name=item.name))
+        if type(item.first_cycle) is not int or type(item.cutoff) is not int or not 1 <= item.first_cycle <= item.cutoff:
+            raise CEExportError(tr('{name} 的循环范围无效。', '{name} has an invalid cycle range.').format(name=item.name))
         previous = 0
         for number, cycle in item.cycles:
             if not isinstance(number, int) or isinstance(number, bool) or number <= previous:
@@ -168,7 +171,7 @@ def _write_audit(book, series: Sequence[CEPlotSeries], drawing_order: Sequence[i
                 _number(getattr(cycle, 'deposition_mah', None)), _number(getattr(cycle, 'stripping_mah', None)),
                 _number(getattr(cycle, 'ce_percent', None)), str(getattr(cycle, 'issue', '') or ''),
                 'formal' if formal is not None else 'not assigned to formal sequence',
-                'yes' if formal is not None and formal <= item.cutoff else 'no',
+                'yes' if formal is not None and item.first_cycle <= formal <= item.cutoff else 'no',
             ))
     names = ('Sample', 'Source', 'Formal cycle', 'Instrument cycle', 'Deposition record step',
              'Stripping record step', 'Deposition program step', 'Stripping program step',
@@ -189,13 +192,13 @@ def _write_audit(book, series: Sequence[CEPlotSeries], drawing_order: Sequence[i
                      item.capacity_density if item.capacity_density is not None else math.nan,
                      'yes' if item.is_best else 'no', len(item.cycles), len(full_x), len(x),
                      sum(value < 0 for value in y), sum(value > 110 for value in y),
-                     max((n for n, _ in item.cycles), default=0), depth[sample_index], ce_plot_color(style)))
+                     max((n for n, _ in item.cycles), default=0), depth[sample_index], ce_plot_color(style), item.first_cycle))
     names = ('Sample', 'Source', 'Comparison cutoff', 'Cutoff reason', 'Suggested onset',
              'Activation count', 'Activation reason', 'Current density', 'Capacity density', 'Best sample',
              'Formal records', 'Full valid points', 'Comparison valid points',
              'Comparison below 0%', 'Comparison above 110%', 'Last formal cycle', 'Layer order (1 = front)',
-             'Sample color')
-    units = ('', '', 'cycle', '', 'cycle', 'cycles', '', 'mA/cm²', 'mAh/cm²', '', '', '', '', '', '', 'cycle', '', '')
+             'Sample color', 'Comparison start')
+    units = ('', '', 'cycle', '', 'cycle', 'cycles', '', 'mA/cm²', 'mAh/cm²', '', '', '', '', '', '', 'cycle', '', '', 'cycle')
     ranges = book.add_sheet('PlotRanges')
     _sheet_columns(ranges, [(name, unit, [r[i] for r in info]) for i, (name, unit) in enumerate(zip(names, units))])
 
@@ -205,15 +208,17 @@ def _safe_label(text: str) -> str:
     return ' '.join(text.split()).translate(table)
 
 
-def _set_limits(layer, series: Sequence[CEPlotSeries], *, selected: bool) -> None:
+def _set_limits(layer, series: Sequence[CEPlotSeries], *, selected: bool, expand_y=False) -> None:
     from tafel_origin_export import _axis_limits
     all_points = [_valid_points(item, selected=selected) for item in series]
     xs = [v for pair in all_points for v in pair[0]]
     ys = [v for pair in all_points for v in pair[1]]
-    included_numbers = [n for item in series for n, _ in item.cycles if not selected or n <= item.cutoff]
+    included_numbers = [n for item in series for n, _ in item.cycles
+                        if not selected or item.first_cycle <= n <= item.cutoff]
     xmax = max(included_numbers, default=max(xs, default=1.0))
-    layer.xlim = _axis_limits(0, max(1.0, xmax * 1.03), divisions=10)
-    if selected:
+    xmin = min(included_numbers, default=0) if selected and all(item.first_cycle > 1 for item in series) else 0
+    layer.xlim = _axis_limits(xmin, max(1.0, xmax * 1.03), divisions=10)
+    if selected and not expand_y:
         layer.ylim = (0, 110, 20)
     else:
         lower = min(0.0, min(ys, default=0.0))
@@ -251,6 +256,7 @@ def _set_legend_and_conditions(
 
 def _make_graph(
     op, sheet, series: Sequence[CEPlotSeries], template: Path, drawing_order: Sequence[int], *, selected: bool,
+    limits=None, expand_y=False,
 ):
     graph = op.new_graph(template=str(template))
     if not graph or len(graph) != 1:
@@ -279,7 +285,8 @@ def _make_graph(
         label = layer.label(name)
         if label:
             label.text = text
-    _set_limits(layer, series, selected=selected)
+    _set_limits(layer, series, selected=selected, expand_y=expand_y)
+    apply_origin_limits(layer, limits)
     _set_legend_and_conditions(layer, series, plot_numbers)
     for name in ('XB', 'YL', 'Legend', 'Text'):
         if layer.label(name):
@@ -295,33 +302,28 @@ def _make_graph(
     return graph
 
 
-def _write_origin(project: Path, preview: Path, series: Sequence[CEPlotSeries], template: Path) -> None:
+def _write_origin(project: Path, preview: Path, series: Sequence[CEPlotSeries], template: Path, limits=None,
+                  *, expand_y=False) -> None:
     import originpro as op
     from aurbach_ce import _render_thesis_preview
-    from tafel_origin_export import ORIGIN_EXPORT_LOCK
-    if not op.oext:
-        raise CEExportError(tr('请在独立 Origin 会话中导出。', 'Export using an independent Origin session.'))
     native = preview.with_suffix('.svg') if template == DEFAULT_TEMPLATE else preview
     drawing_order = ce_drawing_order(sample.onset for sample in series)
-    with ORIGIN_EXPORT_LOCK:
-        try:
-            op.set_show(False)
-            op.new()
-            sheet = op.new_sheet('w', lname='Long-cycle CE')
-            book = sheet.get_book()
-            book.name = 'CEData'
-            comparison = _curve_sheet(book, 'Comparison', series, selected=True)
-            full = _curve_sheet(book, 'AllCycles', series, selected=False)
-            _write_audit(book, series, drawing_order)
-            graph = _make_graph(op, comparison, series, template, drawing_order, selected=True)
-            _make_graph(op, full, series, template, drawing_order, selected=False)
-            graph.activate()
-            if not op.save(str(project)) or not project.is_file():
-                raise CEExportError(tr('Origin 保存 OPJU 工程失败。', 'Origin could not save the OPJU project.'))
-            if not graph.save_fig(str(native), width=1600) or not native.is_file():
-                raise CEExportError(tr('Origin 导出预览失败。', 'Origin could not export the preview.'))
-        finally:
-            op.exit()
+    with origin_session(op, CEExportError):
+        op.new()
+        sheet = op.new_sheet('w', lname='Long-cycle CE')
+        book = sheet.get_book()
+        book.name = 'CEData'
+        comparison = _curve_sheet(book, 'Comparison', series, selected=True)
+        full = _curve_sheet(book, 'AllCycles', series, selected=False)
+        _write_audit(book, series, drawing_order)
+        graph = _make_graph(op, comparison, series, template, drawing_order, selected=True,
+                            limits=limits, expand_y=expand_y)
+        _make_graph(op, full, series, template, drawing_order, selected=False, limits=limits)
+        graph.activate()
+        if not op.save(str(project)) or not project.is_file():
+            raise CEExportError(tr('Origin 保存 OPJU 工程失败。', 'Origin could not save the OPJU project.'))
+        if not graph.save_fig(str(native), width=1600) or not native.is_file():
+            raise CEExportError(tr('Origin 导出预览失败。', 'Origin could not export the preview.'))
     if native != preview:
         _render_thesis_preview(native, preview)
     else:
@@ -333,13 +335,14 @@ def _write_origin(project: Path, preview: Path, series: Sequence[CEPlotSeries], 
         white.save(preview)
 
 
-def export_ce_origin(destination: Path, series: Sequence[CEPlotSeries], *, template: Path | None = None) -> tuple[Path, Path]:
+def export_ce_origin(destination: Path, series: Sequence[CEPlotSeries], *, template: Path | None = None,
+                     limits=None, overwrite=False, expand_y=False) -> tuple[Path, Path]:
     project = Path(destination).resolve()
     preview = project.with_suffix('.png')
     selected_template = Path(template).resolve() if template is not None else DEFAULT_TEMPLATE.resolve()
     if project.suffix.lower() != '.opju' or not project.parent.is_dir():
         raise CEExportError(tr('请选择存在的导出目录及 .opju 文件名。', 'Choose an existing output folder and an .opju filename.'))
-    if project.exists() or preview.exists():
+    if not overwrite and (project.exists() or preview.exists()):
         raise CEExportError(tr('同名 OPJU 或 PNG 已存在，请选择新的文件名。', 'An OPJU or PNG with this name already exists. Choose a new filename.'))
     if selected_template.suffix.lower() != '.otpu' or not selected_template.is_file():
         raise CEExportError(tr('请选择存在的 Origin .otpu 图形模板。', 'Choose an existing Origin .otpu graph template.'))
@@ -348,13 +351,11 @@ def export_ce_origin(destination: Path, series: Sequence[CEPlotSeries], *, templ
         with TemporaryDirectory(prefix='.long-cycle-ce-', dir=project.parent) as staging:
             native_project = Path(staging) / project.name
             native_preview = Path(staging) / preview.name
-            _write_origin(native_project, native_preview, series, selected_template)
-            native_preview.rename(preview)
-            try:
-                native_project.rename(project)
-            except OSError:
-                preview.unlink()
-                raise
+            options = {"limits": limits} if limits else {}
+            if expand_y:
+                options["expand_y"] = True
+            _write_origin(native_project, native_preview, series, selected_template, **options)
+            publish_origin_pair(native_project, native_preview, project, preview, overwrite=overwrite)
     except CEExportError:
         raise
     except Exception as exc:
