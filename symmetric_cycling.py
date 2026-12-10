@@ -2,6 +2,7 @@
 import re
 from colorsys import hsv_to_rgb
 from dataclasses import dataclass
+from math import ceil, floor, log10
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile
@@ -13,7 +14,7 @@ from origin_output import origin_session, publish_origin_pair
 from origin_plot_style import set_frame_width, set_line_width
 from land_cex import _cex_units, _RECORD, _HEADER, _FULL_SCALE, _CURRENT_RANGE_MA
 from long_cycle_ce import CEError, _program
-from plot_limits import apply_origin_limits
+from plot_limits import origin_axis_range
 from symmetric_polarization import HalfStep, analyze_steps, polarization_results
 
 
@@ -45,6 +46,38 @@ def symmetric_sample_name(source):
     stem = source.stem
     return re.sub(r"_(?:\d{1,3}(?:\.\d{1,3}){3}[-_]BTS.*|\d{3}_\d+)$", "", stem,
                   flags=re.IGNORECASE)
+
+
+def _rounded_upper_limit(maximum, *, minimum_step=0):
+    target = max(maximum / 7, minimum_step)
+    power = 10 ** floor(log10(target))
+    step = next(factor * power for factor in (1, 2, 2.5, 3, 5, 6, 10)
+                if factor * power >= target)
+    return ceil(maximum / step) * step, step
+
+
+def symmetric_plot_axes(traces, limits=None, *, polarization=False):
+    """Select a common full-record viewport and major tick spacing."""
+    if polarization:
+        cycles = [cycle for trace in traces for cycle in trace.polarization]
+        last = max((cycle.number for cycle in cycles), default=1)
+        peak = max((cycle.polarization_mv for cycle in cycles), default=1)
+        x = (0, *_rounded_upper_limit(last, minimum_step=1))
+        y = (0, *_rounded_upper_limit(max(peak, 1)))
+    else:
+        last = max(trace.time_h[-1] for trace in traces)
+        peak = max(max(-float(trace.voltage_mv.min()), float(trace.voltage_mv.max())) for trace in traces)
+        x = (0, *_rounded_upper_limit(max(last, .01)))
+        if peak <= 150:
+            upper = 100 if peak <= 100 else 150
+            y = (-upper, upper, 50)
+        else:
+            upper, step = _rounded_upper_limit(peak, minimum_step=50)
+            y = (-upper, upper, step)
+    if limits is not None:
+        x = origin_axis_range(limits.x) if limits.x is not None else x
+        y = origin_axis_range(limits.y) if limits.y is not None else y
+    return x, y
 
 
 def read_symmetric_batch(paths):
@@ -235,8 +268,7 @@ def _polarization_origin(op, book, traces, template, limits):
             markers.symbol_kind = 2
             markers.symbol_size = 9
             plots += 1
-    layer.rescale()
-    apply_origin_limits(layer, limits)
+    layer.xlim, layer.ylim = symmetric_plot_axes(traces, limits, polarization=True)
     _format_origin_axes(layer, r"\b(Cycle number)", r"\b(Polarization (mV))", legends)
 
 
@@ -319,10 +351,7 @@ def export_symmetric(destination: Path, trace: SymmetricTrace | tuple[SymmetricT
                 plot.color = symmetric_color(index)
                 set_line_width(layer, index + 1)
                 legends.append((index + 1, sample))
-            layer.rescale()
-            _, maximum, tick = layer.xlim
-            layer.xlim = (0, maximum, tick)
-            apply_origin_limits(layer, limits)
+            layer.xlim, layer.ylim = symmetric_plot_axes(traces, limits)
             _format_origin_axes(layer, r"\b(Time (h))", r"\b(Voltage (mV))", legends)
             _polarization_origin(op, book, traces, DEFAULT_TEMPLATE, polarization_limits)
             graph.activate()

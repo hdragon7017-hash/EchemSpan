@@ -21,12 +21,17 @@ class PlotLimits:
             axes.set_ylim(*self.y)
 
 
+def origin_axis_range(bounds):
+    from matplotlib.ticker import MaxNLocator
+
+    ticks = MaxNLocator(nbins=6).tick_values(*bounds)
+    return (*bounds, float(ticks[1] - ticks[0]))
+
+
 def apply_origin_limits(layer, limits: PlotLimits | None):
     if limits is None:
         return
-    from matplotlib.ticker import MaxNLocator
 
     for axis, bounds in (("xlim", limits.x), ("ylim", limits.y)):
         if bounds is not None:
-            ticks = MaxNLocator(nbins=6).tick_values(*bounds)
-            setattr(layer, axis, (*bounds, float(ticks[1] - ticks[0])))
+            setattr(layer, axis, origin_axis_range(bounds))

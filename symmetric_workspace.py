@@ -3,6 +3,7 @@ from functools import partial
 from pathlib import Path
 
 from matplotlib.figure import Figure
+from matplotlib.ticker import MultipleLocator
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView,
                              QLabel, QPushButton, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
@@ -10,7 +11,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, 
 from i18n import tr
 from origin_output import choose_origin_output
 from symmetric_cycling import (SYMMETRIC_FRAME_ASPECT, export_symmetric, read_symmetric_batch,
-                               symmetric_color, symmetric_sample_name)
+                               symmetric_color, symmetric_plot_axes, symmetric_sample_name)
 from symmetric_polarization import polarization_results
 from tafel_canvas import TafelFigureCanvas, TafelNavigationToolbar
 from tafel_ui import style_status
@@ -134,11 +135,18 @@ class SymmetricWorkspace(QWidget):
             self.axes.plot(trace.time_h, trace.voltage_mv, color=symmetric_color(index),
                            linewidth=.8, label=symmetric_sample_name(trace.source))
         if self.traces:
-            self.axes.margins(x=0)
-            self.axes.set_xlim(left=0)
+            self._apply_axes(self.canvas)
         if len(self.traces) > 1:
             self.axes.legend(loc="best")
         self.canvas.draw_idle()
+
+    def _apply_axes(self, canvas, *, polarization=False):
+        axes = canvas.figure.axes[0]
+        x, y = symmetric_plot_axes(self.traces, canvas.plot_limits, polarization=polarization)
+        axes.set_xlim(*x[:2])
+        axes.set_ylim(*y[:2])
+        axes.xaxis.set_major_locator(MultipleLocator(x[2]))
+        axes.yaxis.set_major_locator(MultipleLocator(y[2]))
 
     @property
     def active_canvas(self):
@@ -197,8 +205,7 @@ class SymmetricWorkspace(QWidget):
                 axes.scatter([row[1] for row in alerts], [row[5] for row in alerts],
                              c="#a63825", zorder=3, s=30)
         if axes.lines:
-            axes.set_xlim(left=0)
-            axes.set_ylim(bottom=0)
+            self._apply_axes(self.polarization_canvas, polarization=True)
         if len(axes.lines) > 1:
             axes.legend(loc="best")
         self.polarization_canvas.draw_idle()

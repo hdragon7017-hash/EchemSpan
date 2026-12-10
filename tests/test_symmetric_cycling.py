@@ -5,7 +5,8 @@ from struct import pack
 
 import numpy as np
 
-from symmetric_cycling import _ndax_elapsed, read_symmetric
+from symmetric_cycling import SymmetricTrace, _ndax_elapsed, read_symmetric, symmetric_plot_axes
+from plot_limits import PlotLimits
 from symmetric_polarization import HalfStep, analyze_steps, polarization_results
 
 
@@ -43,6 +44,24 @@ class SymmetricCyclingTests(unittest.TestCase):
         self.assertEqual([(c.number, c.stage) for c in cycles], [(2, 1), (4, 1), (5, 2)])
         self.assertEqual([row[:4] for row in polarization_results(cycles)[0]],
                          [(1, 2, 4, 2), (2, 5, 5, 1)])
+
+    def test_axes_cover_the_longest_trace_and_preserve_explicit_ranges(self):
+        def trace(duration, peak):
+            return SymmetricTrace(Path("sample.cex"), np.array([0., duration]),
+                                  np.array([-peak, peak / 2]), 0, False, 0, 0)
+
+        traces = (trace(2609.4, 5), trace(2941.75, 26))
+        self.assertEqual(symmetric_plot_axes(traces), ((0, 3000, 500), (-100, 100, 50)))
+        self.assertEqual(symmetric_plot_axes((trace(4176.58, 120),)),
+                         ((0, 4200, 600), (-150, 150, 50)))
+        x, y = symmetric_plot_axes((trace(310, 211),))
+        self.assertGreaterEqual(x[1], 310)
+        self.assertLessEqual(y[0], -211)
+        self.assertEqual(y[0], -y[1])
+        limits = PlotLimits(x=(50., 70.), y=(-20., 20.))
+        x, y = symmetric_plot_axes(traces, limits)
+        self.assertEqual(x[:2], limits.x)
+        self.assertEqual(y[:2], limits.y)
 
     def test_ndax_elapsed_tracks_recorded_charge_and_rest_timers(self):
         steps = np.array([6, 6, 6, 7, 7, 8, 8])

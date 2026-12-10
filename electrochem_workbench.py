@@ -860,8 +860,12 @@ class WorkbenchShell(QWidget):
         from plot_limits_ui import edit_plot_limits
         canvas = self._active_canvas()
         if canvas is not None:
-            if edit_plot_limits(canvas, self) and self.route == 'tafel':
+            if not edit_plot_limits(canvas, self):
+                return
+            if self.route == 'tafel':
                 self.host.tafel_plot_limits[self.host.fit_view.currentData()] = canvas.plot_limits
+            elif self.route in ('symmetric_cycle', 'symmetric_rate'):
+                self._symmetric_workspace(self.route).redraw()
 
     def update_primary(self, *_):
         self.preview_toggle.setVisible(self.current_page in ("tafel", "aurbach", "long_ce", "symmetric_cycle", "symmetric_rate", "full_cycling", "full_rate"))
