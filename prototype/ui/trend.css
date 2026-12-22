@@ -1,0 +1,70 @@
+/* Tafel trends share the workspace palette, focus ring and appearance switch. */
+.trend-dialog {
+  width:min(1240px,calc(100vw - 48px));height:min(850px,calc(100dvh - 44px));
+  max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:18px;
+  background:var(--surface);color:var(--ink);box-shadow:0 18px 70px #091b3938;
+  font-size:1rem;overflow:hidden;
+}
+.trend-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.trend-dialog::backdrop{background:rgb(14 28 44 / .34)}
+.trend-dialog [hidden]{display:none!important}
+.trend-dialog :is(header,footer),.tr-note,.tr-pager{display:flex;align-items:center;gap:12px}
+.trend-dialog header{padding:14px 20px;justify-content:space-between;border-bottom:1px solid var(--line)}
+.trend-dialog h2{margin:0;font-size:1.27rem;letter-spacing:-.02em}
+.trend-dialog :is(button,select,input){
+  min-width:0;min-height:34px;border-radius:8px;background:var(--surface);
+  border:1px solid var(--field);padding:5px 10px;color:var(--ink)
+}
+.trend-dialog :is(button,select):enabled:hover{background:var(--tint);border-color:var(--accent)}
+.trend-dialog :is(button,select):disabled{opacity:.55;cursor:default}
+.trend-dialog .tr-tabs{display:flex;gap:2px;padding:3px;background:var(--bg);border-radius:10px}
+.trend-dialog .tr-tabs button{background:transparent;border:1px solid transparent;padding:5px 16px;color:var(--muted)}
+.trend-dialog .tr-tabs [aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;border-color:var(--line);box-shadow:0 1px 3px #11243016}
+.trend-dialog .tr-done{border-color:transparent;background:transparent;color:var(--accent);font-weight:600}
+.trend-dialog .tr-primary,.trend-dialog .tr-primary:enabled:hover{background:var(--primary);color:white;border-color:transparent;font-weight:600}
+.tr-body{min-height:0;display:grid;grid-template-columns:245px minmax(0,1fr)}
+.tr-body aside{display:flex;flex-direction:column;gap:14px;padding:18px;background:var(--bg);border-right:1px solid var(--line);overflow:auto}
+.tr-field{display:grid;gap:5px;color:var(--muted);font-size:.93rem}
+.tr-field :is(select,input){width:100%;font-size:1rem;text-overflow:ellipsis}
+.tr-check{display:flex;align-items:center;gap:8px;min-height:26px}
+.trend-dialog input[type=checkbox]{min-height:0;flex-shrink:0;height:17px;width:17px;margin:0;padding:0;accent-color:var(--primary);cursor:pointer}
+.tr-body aside>*{flex-shrink:0}
+.trend-dialog footer>button:first-child{min-width:148px}
+.trend-dialog table tr:focus-within{background:var(--tint)}
+.tr-body section{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px}
+.tr-content{flex:1;overflow:auto;min-height:0;min-width:0}
+.tr-plot{display:grid;place-items:center;grid-template-rows:minmax(0,1fr)}
+.tr-chart{height:100%;width:100%;display:grid;place-items:center;min-height:240px;min-width:460px}
+.tr-chart canvas{width:100%;height:100%;min-height:0;min-width:0;object-fit:contain;background:white;border-radius:8px}
+.tr-note{justify-content:space-between;color:var(--muted);font-size:.92rem;line-height:1.55;padding:14px 2px 0}
+.tr-note>button,.tr-pager{flex-shrink:0}
+.tr-pager{gap:6px}
+.trend-dialog table{width:100%;text-align:left;border-spacing:0;font-variant-numeric:tabular-nums}
+.trend-dialog :is(th,td){padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.trend-dialog th{position:sticky;top:0;z-index:1;background:var(--bg);color:var(--muted);font-size:.92rem;font-weight:600}
+.trend-dialog td{max-width:350px;overflow-wrap:anywhere;white-space:normal}
+.trend-dialog tbody tr:hover{background:var(--bg)}
+.trend-dialog .tr-samples :is(th,td){padding:8px}
+.tr-samples input[type=text]{width:10rem}
+.tr-samples input[type=number]{width:7rem}
+.tr-reason,.tr-source{display:block;min-width:8rem}
+.tr-source{max-width:12rem;overflow-wrap:anywhere}
+.trend-dialog footer{padding:12px 20px;border-top:1px solid var(--line)}
+.trend-dialog .tr-status{flex:1;min-width:0;color:var(--muted);overflow-wrap:anywhere;max-height:4.5em;overflow:auto}
+.trend-dialog .error{color:var(--danger)}
+.tr-empty{color:var(--muted);margin:32px auto}
+.trend-dialog h3{margin:22px 0 10px;font-size:1.05rem}
+.trend-dialog h3:first-child{margin-top:0}
+.trend-dialog footer button{padding-inline:18px}
+@media(max-width:1000px),(max-height:700px){
+  .trend-dialog{width:calc(100vw - 24px);height:calc(100dvh - 24px)}
+  .tr-body{grid-template-columns:216px minmax(0,1fr)}
+  .tr-body aside,.tr-body section{padding:12px;gap:9px}
+  .trend-dialog :is(header,footer){padding:10px 14px}
+  .trend-dialog .tr-tabs button{padding-inline:10px}
+  .tr-note{padding-top:4px}
+  .tr-body aside{gap:7px}
+  .tr-field{gap:3px}
+  .tr-field :is(select,input){min-height:31px;padding-block:3px}
+}
+@media(forced-colors:active){.trend-dialog .tr-tabs [aria-pressed=true]{outline:2px solid Highlight}}

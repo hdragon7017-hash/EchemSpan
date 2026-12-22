@@ -1,0 +1,87 @@
+<div align="center">
+
+**简体中文**　·　[English](README.en.md)
+
+<a href="https://github.com/hdragon7017-hash/EchemSpan/releases/latest">
+  <img src="design/download.svg" width="396" alt="下载最新版 EchemSpan · Windows x64">
+</a>
+
+**[直接下载 v0.1.1 ZIP · 2.87 MiB](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.1/EchemSpan-v0.1.1-Windows-x64.zip)**　·　[更新说明与校验值](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
+
+# EchemSpan
+
+**电化学数据分析与科研绘图工作台**
+
+从 Tafel 拟合到电池循环分析，在同一个工作区核对原始数据、比较样品、导出论文图和可编辑的 Origin 工程。
+
+Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
+
+[快速上手](#快速上手)　·　[分析方法](#分析方法)　·　[科研绘图](#科研绘图)　·　[验证记录](validation/VALIDATION.md)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/WorkbenchDark.png">
+  <img src="design/TauriWorkbench.png" width="100%" alt="EchemSpan 首页，按电化学体系选择八个分析工作区">
+</picture>
+
+## 快速上手
+
+1. **下载并解压。** 在 [最新版发布页](https://github.com/hdragon7017-hash/EchemSpan/releases/latest) 的 **Assets** 中选择文件名以 `Windows-x64.zip` 结尾的压缩包。完整解压后，保留 `EchemSpan.exe` 和 `WebView2Loader.dll` 在同一目录，双击 EXE 启动。
+2. **选择分析方法。** 从首页进入对应工作区，导入文件。也可以把文件夹拖到首页，检查自动分组后再导入。同类样品可以一次选入多份。
+3. **核对参数和曲线。** 根据实验记录核对电极面积、活化圈数或活性物质质量。修改后点击「应用参数」。需要同时对照曲线和明细时，点击顶栏「经典布局」。
+4. **保存或导出。** 按 **Ctrl + S** 保存当前工作区为 `.esproj`，下次从首页「打开项目」恢复。图表上方的 Excel 按钮导出当前样品，批量导出请用「项目与批量 → 全部导出 Excel」。
+
+> **运行环境**　解压后约 6.74 MiB，需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。日常分析和图像导出无需 Python 或 Qt。生成 OPJU 工程还需本机安装 Origin 并可使用 Windows PowerShell。
+
+## 分析方法
+
+| 体系 | 工作区 | 可以查看或比较的结果 |
+| :--- | :--- | :--- |
+| 电化学动力学 | Tafel 拟合 | 阴阳极拟合区间、双支路斜率、交点电位、交换电流密度 |
+| 锂铜半电池 | Aurbach CE | 储锂、循环与剥离工步，平均库仑效率 |
+| 锂铜半电池 | 长循环 CE | 逐圈容量、库仑效率、完整曲线与论文选段 |
+| 锂铜半电池 | 逐圈充放电 | 指定圈的电压–容量曲线，沉积、剥离和成核过电位 |
+| 对称电池 | 循环性能 | 全时长电压轨迹、逐圈极化电压与异常提示 |
+| 对称电池 | 倍率性能 | 各电流阶段的电压响应和极化变化 |
+| 全电池 | 循环性能 | 放电比容量、库仑效率双轴图和代表圈曲线 |
+| 全电池 | 倍率性能 | 分阶段容量、倍率恢复和充放电曲线 |
+
+**输入格式**　Tafel 使用 CHI 文本，电池工作区按方法支持新威 NDAX 和蓝电 CEX。长循环 CE 还可读取 CSV 或 XLSX 循环汇总表。汇总表缺少逐点记录，无法用于重建充放电曲线或计算过电位。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/AnalysisDark.png">
+  <img src="design/TauriAnalysis.png" width="100%" alt="Tafel 分析工作区，左侧为样品和拟合参数，右侧显示双支路拟合曲线与交点">
+</picture>
+
+*截图中的曲线和计算结果均来自 [CHI 合成样品](samples/synthetic_chi_case1.txt)，仅用于演示。*
+
+### 用示例数据完成第一次拟合
+
+打开仓库里的 [CHI 合成样品](samples/synthetic_chi_case1.txt)，点击 **Download raw file** 保存文本，然后在「Tafel 拟合」中导入。使用「框选阴极」和「框选阳极」分别选择下表中的电位范围，再点击「应用参数」。
+
+| 电极面积 | 阴极区间 | 阳极区间 |
+| :---: | :---: | :---: |
+| 1.13 cm² | −0.06 至 −0.03 V | 0.03 至 0.06 V |
+
+检查两条拟合线及交点，再导出 Excel 复核数据。以上参数仅供合成样品演示，实际测量请按电极面积和曲线的线性区间设置。
+
+## 科研绘图
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/PlotSettingsDark.png">
+  <img src="design/PlotSettings.png" width="100%" alt="科研绘图设置窗口，预览曲线并调整坐标轴、字体和线条样式">
+</picture>
+
+| 目标 | 操作 |
+| :--- | :--- |
+| 比较多个样品 | 在「项目与批量 → 多样品叠图」勾选样品，修改图例和配色。 |
+| 制作论文图 | 打开「经典科研版式与导出」，设置画幅、字号和线宽，导出 PNG、TIFF、SVG 或矢量 PDF。位图默认 600 dpi。 |
+| 在 Origin 中继续编辑 | Tafel 可导出实测与拟合双图。电池工作区选择「Origin · 完整工程与核验表」，生成 OPJU 和 PNG 预览。 |
+| 保留分析过程 | 保存 `.esproj` 以保留原始输入、已应用参数和绘图设置。旧版 Tafel 项目可从首页导入 `.tafelproj`。 |
+
+> 论文画布和多样品叠图会沿用当前缩放范围。需要完整曲线时，先点击「重置缩放」。对称电池默认显示完整时长。
+
+## 文档与验证
+
+[完整操作指南](GUIDE.md)　·　[趋势分析方法](TREND_METHODS.md)　·　[数值与导出验证](validation/VALIDATION.md)　·　[构建与开发](prototype/README.md)　·　[反馈问题](https://github.com/hdragon7017-hash/EchemSpan/issues)

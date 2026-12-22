@@ -1,0 +1,21 @@
+.comparison{width:min(1400px,95vw);max-width:none;height:min(850px,92vh);padding:20px;border:1px solid var(--line,#ccd6d4);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#24312f)}
+.comparison::backdrop{background:#10201c88}.comparison header{display:flex;align-items:center;justify-content:space-between;gap:12px}.comparison h2{margin:0 0 12px}.cmp-body{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);height:calc(100% - 52px);gap:16px}.cmp-side{overflow:auto}.cmp-sample{display:flex;gap:6px;align-items:center;margin:8px 0}.cmp-sample input[type=text],.cmp-sample input:not([type]){min-width:0;width:100%}.cmp-sample input[type=color]{width:35px;flex:none}.cmp-view{min-width:0;display:flex;flex-direction:column}.cmp-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.cmp-view canvas{width:100%;min-height:0;flex:1;object-fit:contain}.cmp-status{min-height:24px;padding:6px}.comparison button,.comparison select,.comparison input{font:inherit}@media(max-width:700px){.cmp-body{grid-template-columns:1fr;grid-template-rows:150px 1fr}}
+.cmp-note{display:block;margin:2px 0 10px;color:var(--muted,#61716d);overflow-wrap:anywhere}.cmp-side>label{display:block;margin:8px 0}.cmp-side>input[type=number]{width:100%;box-sizing:border-box}
+
+.comparison{font-size:13px;border-radius:16px;box-shadow:0 16px 54px #10213630}
+.comparison header{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+.comparison h2{font-size:18px;margin:0}
+.comparison .cmp-body{height:calc(100% - 66px)}
+.comparison button,.comparison select,.comparison input:not([type=checkbox]){
+  border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--surface);padding:6px 9px;min-height:33px
+}
+.comparison button:hover{background:var(--tint);color:var(--accent)}
+.cmp-tools button:last-child{background:var(--primary);color:white;padding-inline:18px}
+.cmp-tools select{margin-left:auto}
+.cmp-side{padding-right:12px;border-right:1px solid var(--line)}
+.cmp-side>label{display:flex;flex-direction:column;gap:5px;color:var(--muted)}
+.cmp-side input[type=checkbox]{accent-color:var(--primary)}
+.comparison input[type=color]{padding:3px;cursor:pointer}
+.comparison .cmp-view{overflow:hidden}
+.comparison .cmp-view canvas{border-radius:7px;background:#fff}
+.cmp-status{overflow-wrap:anywhere;color:var(--muted)}

@@ -1,0 +1,60 @@
+/* Home workspace. Shared color, typography and focus tokens are supplied by theme.css. */
+.home-shell{display:flex;height:100vh;min-width:0;background:var(--bg);color:var(--ink)}
+.home-shell button{font:inherit;cursor:pointer}
+.home-shell .home-side{width:212px;flex:none;display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);padding:23px 14px 15px}
+.home-shell .home-logo{display:flex;align-items:center;gap:10px;padding:0 8px 25px;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.home-shell .home-logo-mark{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;background:var(--primary);color:#fff;font-weight:700}
+.home-shell .side-caption{padding:0 10px 9px;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.04em}
+.home-shell .side-nav{display:grid;gap:3px}
+.home-shell .side-item{display:flex;align-items:center;gap:11px;width:100%;min-height:38px;text-align:left;color:var(--muted);border:0;background:transparent;border-radius:8px;padding:8px 10px;font-size:13px}
+.home-shell .side-item:hover{background:var(--tint);color:var(--ink)}
+.home-shell .side-item.active{background:var(--tint);color:var(--accent);font-weight:650}
+.home-shell .side-icon{width:19px;height:19px;flex:none}
+.home-shell .side-icon svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+.home-shell .side-bottom{margin-top:auto;padding-top:16px;border-top:1px solid var(--line)}
+.home-shell .home-content{flex:1;min-width:0;display:flex;flex-direction:column}
+.home-shell .home-top{height:76px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 34px;border-bottom:1px solid var(--line);background:var(--surface)}
+.home-shell .home-title h1{font-size:21px;line-height:1.2;letter-spacing:-.02em;margin:0}
+.home-shell .home-logo-mark svg{width:27px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.home-shell .top-actions{display:flex;align-items:center;gap:9px}
+.home-shell .top-actions button,.home-shell .quick-button{min-height:36px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 13px;font-size:13px}
+.home-shell .top-actions button:hover,.home-shell .quick-button:hover{background:var(--tint)}
+.home-shell .language{min-width:43px}
+.home-shell .home-scroll{overflow:auto;padding:25px 34px 28px}
+.home-shell .hero{position:relative;display:flex;align-items:center;min-height:96px;padding:18px 22px;background:var(--tint);border:1px solid transparent;border-radius:14px}
+.home-shell .hero-copy{width:100%;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.home-shell .hero-description{margin-right:auto}
+.home-shell .hero h2{margin:0 auto 0 0;font-size:16px;font-weight:650}
+
+.home-shell .hero-button{border:0;border-radius:8px;background:var(--primary);color:#fff;font-weight:650;padding:10px 16px}
+.home-shell .hero-button:hover{filter:brightness(.92)}
+.home-shell .hero-formats{margin:5px 0 0;font-size:13px;color:var(--muted);letter-spacing:.015em}
+.home-shell .section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:27px 0 14px}
+.home-shell .section-title h2{font-size:17px;margin:0 0 5px;letter-spacing:-.01em}
+.home-shell .section-title p{font-size:13px;color:var(--muted);margin:0}
+.home-shell .text-button{border:0;background:transparent;color:var(--accent);font-size:13px;font-weight:600;padding:6px}
+.home-shell .method-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.home-shell .method-card{display:flex;flex-direction:column;text-align:left;min-width:0;min-height:164px;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--surface);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.home-shell .method-card:hover{border-color:var(--accent);box-shadow:0 4px 16px #102d2b12}
+.home-shell .method-card:active{transform:scale(.995)}
+.home-shell .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.home-shell .card-icon{width:42px;height:38px;display:grid;place-items:center;background:var(--tint);border-radius:9px}
+.home-shell .card-icon svg{width:31px;height:27px}
+.home-shell .mini-axis{fill:none;stroke:var(--accent);stroke-width:1;opacity:.35}
+.home-shell .mini-line{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.home-shell .card-arrow{font-size:16px;color:var(--muted)}
+.home-shell .card-title{font-size:16px;line-height:1.4}
+.home-shell .card-caption{font-size:13px;color:var(--muted);line-height:1.4;margin-top:4px}
+.home-shell .card-formats{font-size:12px;color:var(--muted);letter-spacing:.025em;margin-top:auto;padding-top:10px}
+.home-shell .quick-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:20px}
+.home-shell .quick-title{color:var(--muted);font-size:12px;font-weight:650;margin-right:4px}
+.home-shell .method-card[hidden]{display:none}
+.home-shell .records{display:grid;gap:12px;color:var(--ink);font-size:13px}
+.home-shell .records input{font:inherit;border-radius:8px;padding:10px 12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.home-shell .records>div>div{display:grid;grid-template-columns:minmax(0,1fr) 185px 145px;gap:15px;background:var(--surface);padding:12px;border-bottom:1px solid var(--line)}
+.home-shell .records span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.dragging .home-shell .home-scroll{outline:3px dashed var(--accent);outline-offset:-9px;background:var(--tint)}
+@media(max-width:1030px){.home-shell .method-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-shell .home-side{width:180px}.home-shell .home-scroll{padding:22px}.home-shell .home-top{padding:0 22px}}
+@media(max-width:700px){.home-shell .home-side{width:150px;padding-left:8px;padding-right:8px}.home-shell .home-scroll{padding:16px}.home-shell .hero-copy{align-items:flex-start}.home-shell .hero-actions{gap:9px}.home-shell .records>div>div{grid-template-columns:minmax(0,1fr) 100px 90px}}
+@media(max-height:700px){.home-shell .home-side{padding-top:14px}.home-shell .home-logo{padding-bottom:15px}.home-shell .side-item{min-height:34px}.home-shell .home-top{height:62px}.home-shell .home-scroll{padding-top:16px}.home-shell .section-heading{margin-top:18px}}
+@media(prefers-reduced-motion:reduce){.home-shell .method-card{transition:none}}

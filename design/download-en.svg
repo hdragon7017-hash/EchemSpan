@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="396" height="64" viewBox="0 0 396 64">
+  <title>Download the latest EchemSpan release · Windows x64</title>
+  <rect width="396" height="64" rx="14" fill="#08766e"/>
+  <g fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 19v17m-7-7 7 7 7-7M26 38v5h24v-5"/>
+    <path d="M213 16v32" opacity=".32" stroke-width="1"/>
+  </g>
+  <g fill="white" font-family="Segoe UI, Arial, sans-serif" font-weight="bold">
+    <text x="130" y="40" font-size="21" text-anchor="middle">Download</text>
+    <text x="303" y="39" font-size="19" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif">Windows x64</text>
+  </g>
+</svg>

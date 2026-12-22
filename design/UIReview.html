@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EchemSpan · 界面对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#192536;font:15px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif}
+main{max-width:1270px;margin:auto;padding:22px 3vw 48px}
+header,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:24px;margin:0}
+button{font:inherit;border:0;background:white;color:#354456;padding:6px 16px;border-radius:9px;cursor:pointer}
+button[aria-pressed=true]{background:#006c63;color:white}p{color:#526479}
+img{display:block;width:100%;border-radius:14px;border:1px solid #dce2e9}
+article{background:white;padding:16px 24px;border-radius:14px;margin-top:20px}
+h2{font-size:18px;margin:0}td,th{padding:8px 14px;text-align:left;border-bottom:1px solid #dce2e9}
+table{border-collapse:collapse;width:100%}small{color:#526479}a{color:#006c63}
+</style><main>
+<header><h1>EchemSpan · 界面对照</h1>
+<nav aria-label="页面"><button>工作台</button><button>分析工作区</button></nav>
+<nav aria-label="版本"><button>浅色</button><button>深色</button></nav></header>
+<p id="note" aria-live="polite"></p>
+<a id="original" target="_blank"><img alt="界面预览，点击查看原尺寸"></a>
+<article><h2>设计审查与改动</h2><p><a href="PlotSettings.png">查看科研绘图设置</a>　<a href="../README.md">使用说明</a></p>
+<p>电化学实验人员在首页选择分析方法，进入工作区后主要任务是核对样品、拟合区间和结果。保留八种方法各自的曲线图标，并将 Tafel 图标改为与实际拟合曲线方向一致的谷形。</p>
+<table><tr><th>原界面问题</th><th>处理方式</th><th>技能参考章节</th></tr>
+<tr><td>首页横幅重复标题，占用纵向空间</td><td>收紧为拖放区，在 1200 × 810 窗口中完整展示八种方法及快捷操作</td><td>layout.md › Visual hierarchy<br>“Order content by relative importance.”</td></tr>
+<tr><td>格式提示为 9 px，白底对比度仅 3.04∶1</td><td>提高到 12 px，浅色对比度 6.07∶1，深色 8.11∶1。方法名 16 px，指标采用等宽数字</td><td>typography.md › Ensuring legibility<br>“Test legibility in different contexts.”</td></tr>
+<tr><td>全局操作与当前图表的导出混在一起</td><td>顶部保留返回、切换和导入。CSV 与 PNG 跟随结果视图，表格禁用 PNG</td><td>toolbars.md › Best practices<br>“Choose items deliberately to avoid overcrowding.”</td></tr>
+<tr><td>返回后丢失分类，窄屏坐标字偏小</td><td>返回原分类和方法，增加焦点提示和按钮读屏名称。工作区图表按显示宽度调节字号，保持白底和原曲线颜色</td><td>accessibility.md › Vision<br>“Support larger text sizes.”</td></tr>
+</table>
+<p>页面采用 Windows 系统字形与操作习惯。宽屏使用四列方法卡，窄屏切换为两列并支持滚动。在右上角点击太阳、月亮或显示器可选择浅色、深色或跟随系统，经典工作区保持原样。</p>
+<small>基于 <a href="https://github.com/dickwu/apple-design-skill">apple-design-skill</a> 的本地参考资料。尺寸与配色为本项目设计选择，对比度根据实际 CSS 色值计算。图片为前端离屏渲染，Tafel 预览使用合成示例数据。点击图片查看原尺寸。</small>
+</article></main>
+<script>
+const names=[['TauriWorkbench','WorkbenchDark'],['TauriAnalysis','AnalysisDark']];
+const notes=['查看导入区、方法卡片与左侧分类。','查看样品、项目与批量操作、绘图设置和导出工具。'];
+const state=[0,0],groups=document.querySelectorAll('nav');
+function show(){
+ groups.forEach((group,i)=>Array.from(group.children).forEach((button,j)=>{
+ button.setAttribute('aria-pressed',state[i]===j);
+ button.onclick=()=>{state[i]=j;show()};
+ }));
+ document.getElementById('note').textContent=notes[state[0]];
+ document.getElementById('original').href=document.querySelector('img').src=names[state[0]][state[1]]+'.png';
+}
+show();
+</script></html>

@@ -1,0 +1,19 @@
+.lab-options,.import-plan{width:min(600px,91vw);padding:24px}
+.lab-options p,.import-plan p,.import-plan pre{font-size:13px;color:var(--muted);line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap}
+.lab-options details,.lab-options .file-entry,.import-set{padding:13px 0;border-top:1px solid var(--line)}
+.lab-options summary,.import-plan summary{cursor:pointer;font-size:14px;font-weight:550}
+.lab-options .actions,.import-plan .actions{margin-top:14px;justify-content:flex-end;flex-wrap:wrap}
+.lab-options .file-entry{font-size:13px;overflow-wrap:anywhere;user-select:text}
+.lab-options textarea,.lab-options select,.import-plan select{min-width:0;border:1px solid var(--field);border-radius:7px;background:var(--surface);padding:8px;color:var(--ink);font:inherit;font-size:13px}
+.lab-options textarea{resize:vertical;min-height:80px}
+.import-plan .import-set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start;gap:12px}
+.import-plan .import-set input{grid-column:2}
+.import-plan .import-set pre{max-height:140px;overflow:auto;user-select:text}
+.import-plan .import-set details[open]{grid-column:1/-1}
+.import-plan .import-set details[open]+select{grid-column:2}
+.lab .range-pair{display:flex;gap:6px;flex-wrap:wrap}
+.lab .range-pair button{flex:1;padding:5px;font-size:12px}
+.lab .range-pair button.armed{background:var(--primary);color:white}
+.lab .panel .bottom .cycle-control{max-width:145px;font-size:12px}
+.records [role=button]{cursor:pointer}
+.records [role=button]:hover,.records [role=button]:focus-visible{background:var(--tint);color:var(--accent)}

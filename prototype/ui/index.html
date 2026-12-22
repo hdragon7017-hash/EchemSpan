@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"><title>EchemSpan</title></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 36 36" width="33" height="33"><rect width="36" height="36" rx="10" fill="#087a70"/><path d="M5 19H10L14 9L21 27L25 16H31" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg>EchemSpan</div><i></i><strong>对称电池分析</strong><small>原型</small><span class="grow"></span>
+<button id="sample" hidden>实测示例</button>
+<button id="open" class="primary"><svg viewBox="0 0 20 20"><path d="M2 16V4h6l2 2h7v3M2 16l3-7h14l-3 7z"/></svg>导入 NDAX</button><button id="save" disabled><svg viewBox="0 0 20 20"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>导出 CSV</button></header>
+<main>
+<div id="empty"><svg width="116" height="64" viewBox="0 0 116 64"><path d="M0 32H116M58 0V64" stroke="#b5ccc9" stroke-dasharray="3 4"/><path d="M4 35H14V13L17 17H32V51L35 47H50V13L53 17H68V51L71 47H86V13L89 17H102V35H112" fill="none" stroke="#087a70" stroke-width="2.4" stroke-linejoin="round"/></svg>
+<h1>导入对称电池循环数据</h1><p>拖入单个新威 NDAX 文件，或从本地选择文件</p><button class="primary" id="pick">选择文件</button><p class="muted">支持 NDC 17 分文件格式 · 数据仅在本机处理</p></div>
+<section id="workspace" hidden>
+<div class="file"><span class="tag">NDAX</span><b id="name"></b><span class="grow"></span><span id="stats"></span></div>
+<div class="metrics"><div>测试时长 <b id="hours"></b></div><div>有效采样点 <b id="points"></b></div><div>有效循环 <b id="count"></b></div><div title="全部有效循环的极化电压中位数">极化电压中位数 <b id="median"></b></div></div>
+<article>
+<div class="bar"><button id="trace" class="on">循环电压</button><button id="polar">极化电压</button><span class="grow"></span><span id="range"></span><button id="minus" title="缩小">−</button><button id="plus" title="放大">＋</button><button id="reset">全时长</button></div>
+<div id="plot"><canvas id="graph"></canvas><div id="hair" hidden></div><div id="tip" hidden></div></div>
+<div class="hints"><span id="hint">滚轮缩放 · 拖动平移 · 双击还原</span><span id="draw"></span></div>
+</article>
+<div class="data"><div class="heading"><strong>逐圈结果</strong><span id="skip"></span><span class="grow"></span><span>半周期 25%–75% 时间段的电压中位数</span><button id="prev" title="上一页">‹</button><span id="page"></span><button id="next" title="下一页">›</button></div>
+<div class="scroll"><table><thead><tr><th>圈号</th><th>阶段</th><th>起始时间 / h</th><th>电流 / mA</th><th>首段 / mV</th><th>反向 / mV</th><th>极化电压 / mV</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+</section>
+</main>
+<footer><span id="status" role="status">就绪</span><span class="grow"></span>Rust &nbsp; · &nbsp; Tauri &nbsp; / &nbsp; 0.1</footer>
+<script src="plot.js"></script><script src="app.js"></script></body></html>

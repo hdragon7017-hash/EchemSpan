@@ -1,0 +1,89 @@
+<div align="center">
+
+[简体中文](README.md)　·　**English**
+
+<a href="https://github.com/hdragon7017-hash/EchemSpan/releases/latest">
+  <img src="design/download-en.svg" width="396" alt="Download the latest EchemSpan release for Windows x64">
+</a>
+
+**[Download v0.1.1 ZIP · 2.87 MiB](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.1/EchemSpan-v0.1.1-Windows-x64.zip)**　·　[Release notes & checksum](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
+
+# EchemSpan
+
+**Electrochemical data analysis and scientific plotting**
+
+Fit Tafel curves, analyze battery cycling data, and compare samples. Review the raw measurements alongside your results, then export publication figures or editable Origin projects.
+
+Windows x64　·　English & Chinese　·　No installation required　·　Tauri + Rust
+
+[Quick start](#quick-start)　·　[Analysis methods](#analysis-methods)　·　[Scientific plotting](#scientific-plotting)　·　[Validation](validation/VALIDATION.md)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/en/HomeDark.png">
+  <img src="design/en/Home.png" width="100%" alt="EchemSpan home screen with eight analysis workspaces grouped by cell type and method">
+</picture>
+
+## Quick start
+
+1. **Download and extract the ZIP.** Under **Assets** on the [latest release page](https://github.com/hdragon7017-hash/EchemSpan/releases/latest), choose the file ending in `Windows-x64.zip`. Extract the entire archive. Keep `EchemSpan.exe` and `WebView2Loader.dll` in the same folder, then double-click `EchemSpan.exe`.
+2. **Switch to English and import data.** If the home screen opens in Chinese, click **EN** in the top bar. Choose a method and import one or more files. You can also drag a folder onto the home screen and review the suggested file groups before importing.
+3. **Check the parameters and curves.** Confirm the electrode area, number of activation cycles, or active material mass against your experiment notes. Click **Apply** after making changes. Select **Classic view** to see the plot and data table side by side with the controls.
+4. **Save or export.** Press **Ctrl + S** to save the current workspace as an `.esproj` project. Reopen it from the home screen. Click **Excel** above the plot to export the current sample, or choose **Projects & batch → Export all to Excel** for the entire workspace.
+
+> **Requirements**　The extracted app takes about 6.74 MiB and requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Analysis and figure export work without Python or Qt. Creating OPJU projects also requires a local installation of Origin and access to Windows PowerShell.
+
+## Analysis methods
+
+| System | Workspace | What you can inspect and compare |
+| :--- | :--- | :--- |
+| Electrochemical kinetics | Tafel fitting | Cathodic and anodic fit ranges, branch slopes, intersection potential, and exchange current density |
+| Li–Cu half-cell | Aurbach CE | Lithium reservoir formation, cycling and stripping steps, and average coulombic efficiency (CE) |
+| Li–Cu half-cell | Long-term CE | Capacity and CE by cycle, with both the full trace and a selected range for publication |
+| Li–Cu half-cell | Charge–discharge profiles | Voltage–capacity curves for selected cycles and overpotentials for plating, stripping, and nucleation |
+| Symmetric cell | Cycling performance | Full voltage–time trace, polarization voltage by cycle, and anomaly flags |
+| Symmetric cell | Rate performance | Voltage response and changes in polarization at each current step |
+| Full cell | Cycling performance | Specific discharge capacity and CE on dual axes, plus profiles for representative cycles |
+| Full cell | Rate performance | Capacity at each rate, capacity recovery, and charge–discharge profiles |
+
+**Input formats**　Use CHI text files for Tafel fitting. Battery workspaces support Neware NDAX and LAND CEX files depending on the method. Long-term CE analysis also accepts CSV and XLSX cycle summaries. These summaries lack the point-by-point measurements needed to reconstruct charge–discharge curves or calculate overpotentials.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/en/AnalysisDark.png">
+  <img src="design/en/Analysis.png" width="100%" alt="Tafel workspace with sample and fit controls on the left and the two fitted branches and their intersection on the right">
+</picture>
+
+*The plots and numerical results in these screenshots use the [synthetic CHI sample](samples/synthetic_chi_case1.txt).*
+
+### Try a Tafel fit with sample data
+
+Open the [synthetic CHI sample](samples/synthetic_chi_case1.txt), click **Download raw file**, and import the text file into **Tafel fitting**. Set the electrode area, then click **Cathodic** and drag across the first potential range on the plot. Repeat with **Anodic** for the second range and click **Apply**.
+
+| Electrode area | Cathodic range | Anodic range |
+| :---: | :---: | :---: |
+| 1.13 cm² | −0.06 to −0.03 V | 0.03 to 0.06 V |
+
+Inspect the fitted lines and their intersection, then export the results to Excel. These settings are specific to the synthetic sample. For your own measurements, use the actual electrode area and select the linear region of each branch.
+
+## Scientific plotting
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="design/en/PlotSettingsDark.png">
+  <img src="design/en/PlotSettings.png" width="100%" alt="Plot settings with a live curve preview and controls for axes, fonts, and line styles">
+</picture>
+
+| Goal | How to do it |
+| :--- | :--- |
+| Compare samples | Choose **Projects & batch → Compare samples**, select the samples to overlay, and edit the legend and colors. |
+| Prepare a publication figure | Open **Classic figures and export**. Set the figure dimensions, font size, and line width, then export PNG, TIFF, SVG, or vector PDF. Raster images default to 600 dpi. |
+| Continue editing in Origin | Export measured and fitted Tafel curves as two panels. In a battery workspace, choose **Origin · All plots and audit sheets** to create an OPJU project and a PNG preview. |
+| Preserve your analysis | Save an `.esproj` project to keep the original inputs, applied parameters, and plot settings. Import older Tafel projects (`.tafelproj`) from the home screen. |
+
+> Publication figures and sample overlays retain the current zoom level on export. Click **Reset zoom** to export the full curve. Symmetric cell plots show the entire recording by default.
+
+## Documentation and validation
+
+The detailed guides and validation records below are in Chinese.
+
+[User guide](GUIDE.md)　·　[Trend analysis methods](TREND_METHODS.md)　·　[Numerical and export validation](validation/VALIDATION.md)　·　[Build instructions](prototype/README.md)　·　[Report an issue](https://github.com/hdragon7017-hash/EchemSpan/issues)
