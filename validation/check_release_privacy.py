@@ -27,7 +27,8 @@ BIN = {'dist/' + n for n in PAIR} | {
     'prototype/bin/EchemSpan-Symmetric.exe', 'prototype/bin/WebView2Loader.dll',
     'prototype/bin/echemspan_compute.dll'}
 PROFILE = re.compile(rb'(?i)(?:[a-z]:[/\\]+(?:users|documents and settings)[/\\]+|/(?:home|Users)/[\w.-]+/|BTS\d{2,}-\d+-\d+-\d+)')
-DRIVE = re.compile(rb'(?i)(?<![a-z])[a-z]:[/\\](?!/)[\w.\x80-\xff -]{2,}[/\\]')
+EMBEDDED_DRIVE = re.compile(rb'(?i)(?<![a-z])[a-z]:[/\\](?!/)[\w.\x80-\xff -]+[/\\]')
+DRIVE = re.compile(rb'(?i)(?<![a-z])[a-z]:[/\\](?!/)[\w.\x80-\xff -]+(?:[/\\]|\.[a-z0-9]{1,10}\b)')
 MAIL = re.compile(rb'(?i)[\w.+-]+@(?!(?:[\w.-]+\.)?(?:example\.(?:org|com|net)|users\.noreply\.github\.com)\b)[\w.-]+\.[a-z]{2,}')
 DATA = re.compile(rb'(?m)^(?:[ \t]*[-+.\dEe]+(?:[,;\t ]+[-+.\dEe]+)+[ \t]*\r?\n){5}')
 
@@ -42,21 +43,14 @@ def markers(deny=None):
                  for enc in ('utf8', 'utf-16-le'))
 
 
-def legacy_paths(value):
-    # Only allow known mock roots in the existing test suite.
-    allowed = {'C:/synthetic/', 'C:/raw/', 'C:/old/', 'Z:/missing/', 'D:/data/',
-               'C:/data/', 'D:/test/', 'D:/CE/', 'D:/全电池/', 'D:/数据/', 'D:/对称/'}
-    return all(p.decode('utf8', 'replace').replace('\\', '/') in allowed for p in DRIVE.findall(value))
-
-
-def inspect_bytes(raw, private, binary=False, test=False, fixture=False):
+def inspect_bytes(raw, private, binary=False, historical=False, fixture=False):
     lower = raw.lower()
     if any(m in lower for m in private):
         return 'local identifier'
     for value in (raw, raw.replace(b'\0', b'')) if binary else (raw,):
         if PROFILE.search(value) or MAIL.search(value):
             return 'profile, email or instrument identifier'
-        if DRIVE.search(value) and not (test and legacy_paths(value)):
+        if not historical and (EMBEDDED_DRIVE if binary else DRIVE).search(value):
             return 'absolute path'
     if not binary:
         if b'\0' in raw or raw.startswith((b'PK\x03\x04', b'MZ', b'version https://git-lfs.')):
@@ -79,7 +73,7 @@ def reviewed(name):
                                 'validation/import-fixtures/', 'validation/batch-expected.')))
 
 
-def audit_file(name, raw, approved, private):
+def audit_file(name, raw, approved, private, historical=False):
     path = PurePosixPath(name)
     ext = path.suffix.lower()
     if path.name == '.env' or path.name.startswith('.env.') or ext in {'.ndax', '.cex', '.xls', '.xlsx', '.zip', '.esproj', '.tafelproj'}:
@@ -93,8 +87,8 @@ def audit_file(name, raw, approved, private):
     if name not in BIN | HOOKS | DOCS and path.name != '.gitignore' and ext not in TEXT and ext not in {'.png', '.ico', '.opju', '.otpu', '.svg', '.csv', '.txt'}:
         return 'unapproved file type or location'
     binary = name in BIN or ext in {'.png', '.ico', '.opju', '.otpu'}
-    test = name.startswith(('prototype/tests/', 'tests/', 'validation/check_')) or name == 'validation/check_release_privacy.py'
-    return inspect_bytes(name.encode(), private) or inspect_bytes(raw, private, binary, test, fixture)
+    legacy_test = historical and name.startswith(('prototype/tests/', 'tests/', 'validation/check_'))
+    return inspect_bytes(name.encode(), private) or inspect_bytes(raw, private, binary, legacy_test, fixture)
 
 
 def package(entries):
@@ -135,11 +129,13 @@ def check(tree, archive=None, deny=None, make=None, seen=None):
     approved = json.loads(files[MANIFEST] if MANIFEST in files else (ROOT / MANIFEST).read_bytes())
     if set(approved) != {n for n in files if reviewed(n)}:
         raise ValueError('Review the asset inventory')
+    # Only these immutable pre-migration commits contain reviewed mock drive paths.
+    historical = tree in {BASE, '3add513b76805c9b41fe00f3ddfb68a0c1b72b22'}
     for name, raw in files.items():
-        key = (name, entries[name], approved.get(name))
+        key = (name, entries[name], approved.get(name), historical)
         if seen is not None and key in seen:
             continue
-        reason = audit_file(name, raw, approved, private)
+        reason = audit_file(name, raw, approved, private, historical)
         if seen is not None and not reason:
             seen.add(key)
         if reason:

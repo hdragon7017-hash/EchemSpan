@@ -22,7 +22,7 @@ def check(exe):
         folder = Path(td)
         items = []
         for i, density in enumerate([1., 1.1, 2., 2.2, 3., 3.3, .03, .06, .07]):
-            r = TrendRecord(f"S{i:03d}", f"D:/data/样品{i}.csv", f"A{i}", "成功", "", 1.13,
+            r = TrendRecord(f"S{i:03d}", f"synthetic/data/样品{i}.csv", f"A{i}", "成功", "", 1.13,
                             (-.13, -.08), (.07, .12), density, math.log10(density), .001*i,
                             -4., 5., .99, .92 if i == 7 else .98, "2025-12-01", "25 °C", "Zn", "备注")
             items.append(TrendInput(r, i != 8, "=1+1" if i == 0 else r.sample_name,

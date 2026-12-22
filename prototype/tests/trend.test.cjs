@@ -3,13 +3,13 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 for(const source of ['trend-data','trend-plot','vector','advanced'])require('../ui/'+source+'.js');
 const {TrendData:D,TrendPlot:P,Advanced:A}=globalThis;
-function item(path='C:/raw/abc.txt',density=1){
+function item(path='synthetic/raw/abc.txt',density=1){
   return {path,applied:{area:1.24},options:{area:999},
     data:{revision:'xx',metrics:[['E',0],['log',Math.log10(density)],['density',density]],
       tables:[null,{rows:[['c',-10,1,.99,5,-.05,-.01],['a',20,1,.98,6,.01,.05]]}]}};
 }
 test('each frozen trend record uses the applied area, branch bounds and slope convention',()=>{
-  const state={items:[item(),item('B:/abc.txt',5)]};
+  const state={items:[item(),item('synthetic/alternate/abc.txt',5)]};
   const frozen=JSON.stringify(state.items.map(i=>i.data));
   const q=D.request(state,true);
   assert.notEqual(q.inputs[0].group,q.inputs[1].group);
@@ -28,15 +28,15 @@ test('each frozen trend record uses the applied area, branch bounds and slope co
   assert.equal(again.inputs[2].include,false);
 });
 test('trend edits survive removal, insertion and a portable project without source paths',()=>{
-  const state={items:[item(),item('B:/abc.txt',5)],active:0};
+  const state={items:[item(),item('synthetic/alternate/abc.txt',5)],active:0};
   D.initialize(state,false);
   Object.assign(state.items[1].trend,{group:'Zn 2',label:'重复 2',numeric_x:1.5});
   state.trend.settings.mode='numeric';state.trend.baseline_key='Zn 2|1.5|1';
-  state.items.shift();state.items.push(item('C:/raw/new.txt',8));
+  state.items.shift();state.items.push(item('synthetic/raw/new.txt',8));
   const doc=A.project('tafel',state);
   assert.equal(doc.trend.inputs[0].group,'Zn 2');
   assert.notEqual(doc.trend.inputs[0].id,doc.trend.inputs[1].id);
-  assert.ok(!JSON.stringify(doc.trend).includes('C:/raw/'));
+  assert.ok(!JSON.stringify(doc.trend).includes('synthetic/raw/'));
   const loaded=D.restore({items:[item('temp/abc.txt'),item('temp/new.txt')]},doc,false);
   assert.deepEqual(D.persist(loaded),doc.trend);
   assert.equal(D.request(loaded,false).baseline_key,state.trend.baseline_key);
@@ -46,7 +46,7 @@ test('trend edits survive removal, insertion and a portable project without sour
 });
 test('legacy records match duplicate paths by ID and do not count the single fit twice',()=>{
   const input=(record_id,group)=>({record_id,group,include:true,label:group,numeric_x:null});
-  const source='C:/old/file.txt';
+  const source='synthetic/old/file.txt';
   const state={items:[item(),item(),item()],snapshot:{single:{name:'single'},rows:[
     {source,metadata:{experiment_date:'2025-11-20'}},{source,metadata:{reference_electrode:'Zn'}}],
     trend:{version:1,inputs:[input(source+'#2','second'),input(source,'first')],settings:D.defaults(false),baseline_key:'second||1'}}};
@@ -86,7 +86,7 @@ test('numeric trend preserves the descriptive fit and flags a large X offset',()
 });
 
 test('the two-page Origin export uses frozen measurements, fits, units and area',()=>{
-  const sample=item('C:/raw/Demo-02.txt',7.5);
+  const sample=item('synthetic/raw/Demo-02.txt',7.5);
   sample.data.tables[0]={rows:[[-.05,-.004,Math.log10(4/1.24)],[.03,.002,Math.log10(2/1.24)]]};
   const out=A.tafelOrigin(sample);
   assert.equal(out.source,'Demo-02.txt');

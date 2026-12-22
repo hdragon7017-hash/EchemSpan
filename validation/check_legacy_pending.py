@@ -27,8 +27,8 @@ def make_project(path):
     rows = [row("成功", "", data, signature, "missing-success.txt"),
             row("待计算", "", data, None, "missing-pending.txt"),
             row("拟合失败", "支路点不足", data, None, "missing-fit.txt"),
-            row("导入失败", "源文件不存在", None, None, "Z:/missing/CON.csv"),
-            row("导入失败", "文件无法读取", None, None, "Z:/missing/CON.csv")]
+            row("导入失败", "源文件不存在", None, None, "synthetic/missing/CON.csv"),
+            row("导入失败", "文件无法读取", None, None, "synthetic/missing/CON.csv")]
     single = dict(rows[1], state_version=1)
     single.pop("status"); single.pop("error")
     single["parameters"]["export_range_v"] = [-.1, .1]

@@ -91,7 +91,7 @@ class DesktopActions(TestCase):
             self.assertEqual(w.workbench.route, route)
         self.assertFalse(dispatch(w, {"action": "save_project"}))
         self.assertFalse(dispatch(w, {"action": "drop", "paths": "not a list"}))
-        paths = ["D:/数据/a.txt", "D:/数据/b.txt"]
+        paths = ["synthetic/数据/a.txt", "synthetic/数据/b.txt"]
         with patch.object(w, "import_electrochem_paths") as load:
             self.assertTrue(dispatch(w, {"action": "drop", "paths": paths}))
             load.assert_called_once_with(paths)

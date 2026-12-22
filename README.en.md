@@ -86,4 +86,4 @@ Inspect the fitted lines and their intersection, then export the results to Exce
 
 The detailed guides and validation records below are in Chinese.
 
-[User guide](GUIDE.md)　·　[Trend analysis methods](TREND_METHODS.md)　·　[Numerical and export validation](validation/VALIDATION.md)　·　[Build instructions](prototype/README.md)　·　[Report an issue](https://github.com/hdragon7017-hash/EchemSpan/issues)
+[User guide](GUIDE.md)　·　[Trend analysis methods](TREND_METHODS.md)　·　[Numerical and export validation](validation/VALIDATION.md)　·　[Synthetic precision report (Chinese)](validation/PRECISION.md)　·　[Build instructions](prototype/README.md)　·　[Report an issue](https://github.com/hdragon7017-hash/EchemSpan/issues)

@@ -18,10 +18,12 @@ from tafel_trend import TrendInput, TrendRecord, TrendSettings, TrendError, anal
 exe = str(Path(sys.argv[1]).resolve())
 max_abs = 0.0
 max_rel = 0.0
+worst = None
 checks = 0
+passed = rejected = 0
 
 
-def call(req):
+def _call(req):
     args = [exe] if Path(exe).name in ("trend-test.exe", "trend_test.exe") else [exe, "--trend"]
     p = subprocess.run(args, input=json.dumps(req, ensure_ascii=False).encode("utf-8"), capture_output=True)
     if p.returncode:
@@ -33,8 +35,18 @@ def call(req):
     return result, None
 
 
+def call(req):
+    global passed, rejected
+    result, error = _call(req)
+    if error is None:
+        passed += 1
+    else:
+        rejected += 1
+    return result, error
+
+
 def compare(a, b, path="root"):
-    global max_abs, max_rel, checks
+    global max_abs, max_rel, checks, worst
     if isinstance(b, dict):
         assert isinstance(a, dict) and set(a) == set(b), (path, a, b)
         for k in b: compare(a[k], b[k], path + "." + k)
@@ -44,6 +56,8 @@ def compare(a, b, path="root"):
     elif isinstance(b, float):
         assert isinstance(a, (float, int)), (path, a, b)
         delta=abs(a-b); rel=delta/max(abs(b), 1e-300)
+        if rel > max_rel:
+            worst = (path, a, b, delta)
         max_abs=max(max_abs,delta); max_rel=max(max_rel,rel); checks += 1
         assert math.isclose(a,b,rel_tol=2e-12,abs_tol=2e-12), (path,a,b)
     else:
@@ -51,7 +65,7 @@ def compare(a, b, path="root"):
 
 
 def record(i, density, reason="", r2=.99):
-    return TrendRecord(str(i),f"C:/data/{i}.txt",f"sample{i}","成功",reason,1.13,(-.2,-.1),(.1,.2),density,math.log10(density),.01*i,-10.,20.,r2,r2)
+    return TrendRecord(str(i),f"synthetic/data/{i}.txt",f"sample{i}","成功",reason,1.13,(-.2,-.1),(.1,.2),density,math.log10(density),.01*i,-10.,20.,r2,r2)
 
 
 def run(items, settings, baseline=False):
@@ -137,5 +151,5 @@ assert err is None, err
 assert len(actual["summaries"])==4096 and not actual["regressions"]
 assert actual["summaries"][0]["key"] == "组0001|4095|4096"
 assert actual["summaries"][-1]["key"] == "组4096|0|1"
-print(f"Trend parity passed: 31 successful cases, 11 failure cases, {checks} floating comparisons; max absolute {max_abs:.3g}, max relative {max_rel:.3g}")
-
+print(f"Trend parity passed: {passed} successful cases, {rejected} failure cases, {checks} floating comparisons; max absolute {max_abs:.3g}, max relative {max_rel:.3g}")
+print("Largest relative difference (field, native, reference, absolute):", worst)

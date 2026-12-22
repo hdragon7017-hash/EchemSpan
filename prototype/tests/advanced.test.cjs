@@ -14,8 +14,8 @@ test('style changes preserve order, gaps, scatter and original arrays',()=>{
   for(const x of [[1,1],[1,null],[3,2],[-Infinity,2],[1e20,1e20+1e5]])assert.throws(()=>styleScene(scene,{x}));
 });
 test('project stores applied parameters not uncommitted values, preserves selection',async()=>{
-  const item={path:'D:/test/1.txt',applied:{area:1.13},options:{area:3},data:{revision:'abc'},styles:{0:{y:[1,5]}}};
-  const doc=project('tafel',{items:[item,{...item,path:'D:/2.txt'}],active:1});
+  const item={path:'synthetic/test/1.txt',applied:{area:1.13},options:{area:3},data:{revision:'abc'},styles:{0:{y:[1,5]}}};
+  const doc=project('tafel',{items:[item,{...item,path:'synthetic/2.txt'}],active:1});
   assert.equal(doc.samples[0].options.area,1.13);
   assert.equal(doc.samples[1].name,'2.txt');
   assert.throws(()=>project('tafel',{items:[item,{error:'bad'}]}));
@@ -29,7 +29,7 @@ test('project stores applied parameters not uncommitted values, preserves select
     if(cmd==='workspace_project')return encode(doc);
     assert.equal(args.options.area,1.13);return encode({plots:[scene]});
   };
-  await assert.rejects(load((cmd,args)=>args?.path==='D:/2.txt'?Promise.reject(Error('bad')):read(cmd,args),false,db,titles,p=>p));
+  await assert.rejects(load((cmd,args)=>args?.path==='synthetic/2.txt'?Promise.reject(Error('bad')):read(cmd,args),false,db,titles,p=>p));
   assert.equal(db.size,0);
   await load(read,false,db,titles,p=>p);
   assert.equal(db.get('tafel').active,1);assert.equal(db.get('tafel').items.length,2);

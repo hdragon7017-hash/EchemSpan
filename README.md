@@ -84,4 +84,4 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 ## 文档与验证
 
-[完整操作指南](GUIDE.md)　·　[趋势分析方法](TREND_METHODS.md)　·　[数值与导出验证](validation/VALIDATION.md)　·　[构建与开发](prototype/README.md)　·　[反馈问题](https://github.com/hdragon7017-hash/EchemSpan/issues)
+[完整操作指南](GUIDE.md)　·　[趋势分析方法](TREND_METHODS.md)　·　[数值与导出验证](validation/VALIDATION.md)　·　[合成数据精度报告](validation/PRECISION.md)　·　[构建与开发](prototype/README.md)　·　[反馈问题](https://github.com/hdragon7017-hash/EchemSpan/issues)

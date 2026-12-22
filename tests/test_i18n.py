@@ -47,7 +47,7 @@ class LanguageTests(unittest.TestCase):
                     edit.setSelection(0, 4)
                     combo = QComboBox(extra)
                     combo.setProperty("userDataCombo", True)
-                    combo.addItem("Workbench", r"D:\data\sample.ndax")
+                    combo.addItem("Workbench", r"synthetic/data/sample.ndax")
                     sample_label = QLabel("Workbench", extra)
                     sample_label.setProperty("userDataText", True)
                     logo = QLabel(extra)

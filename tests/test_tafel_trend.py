@@ -27,7 +27,7 @@ def fake_row(name, density, *, status="成功", source=None, potential=0.01, cat
             cathodic=SimpleNamespace(slope=cathodic, r_squared=r2),
             anodic=SimpleNamespace(slope=anodic, r_squared=r2),
         )
-    return SimpleNamespace(source_path=source or f"C:/synthetic/{name}.txt", sample_name=name,
+    return SimpleNamespace(source_path=source or f"synthetic/{name}.txt", sample_name=name,
                            area_cm2=1.13, cathodic_range_v=(-0.12, -0.06), anodic_range_v=(0.06, 0.12),
                            result=result, status=status, error="import error" if status != "成功" else "")
 

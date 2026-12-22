@@ -15,6 +15,11 @@ class Privacy(unittest.TestCase):
         self.assertFalse(audit.inspect_bytes(b'bot@users.noreply.github.com', ()))
         self.assertTrue(audit.inspect_bytes(b'test-value', (b'value',)))
 
+    def test_no_mock_drive_exemptions(self):
+        for path in [b'raw/sample.txt', b'sample.csv']:
+            self.assertTrue(audit.audit_file('tests/demo.py', b'X:' + b'/' + path, {}, ()))
+        self.assertFalse(audit.audit_file('tests/demo.py', b'synthetic/raw/sample.txt', {}, ()))
+
     def test_uploads(self):
         for name in ['private.ndax', 'data.csv', 'x.xlsx', 'tmp.opju', '.env.local',
                      'design/new.png', 'tests/data.zip', 'copy.exe', 'other.bin']:

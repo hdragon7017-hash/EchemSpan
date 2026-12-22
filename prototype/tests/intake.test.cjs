@@ -4,8 +4,8 @@ const {groups,prepare,suggest}=require('../ui/intake.js');
 require('../ui/advanced.js');
 const {project,load}=globalThis.Advanced;
 test('group mixed files by instrument and suggested method; leave ambiguous NDAX unassigned',()=>{
-  const files=[{kind:'ndax',path:'D:/全电池/倍率/1.ndax'},{kind:'ndax',path:'D:/a-ACE.ndax'},
-    {kind:'summary',path:'D:/汇总.xlsx'},{kind:'summary',path:'D:/汇总.csv'},{kind:'cex',path:'D:/对称/1.cex'}];
+  const files=[{kind:'ndax',path:'synthetic/全电池/倍率/1.ndax'},{kind:'ndax',path:'synthetic/a-ACE.ndax'},
+    {kind:'summary',path:'synthetic/汇总.xlsx'},{kind:'summary',path:'synthetic/汇总.csv'},{kind:'cex',path:'synthetic/对称/1.cex'}];
   const result=groups(files);
   assert.deepEqual(result.map(x=>x.method),['full_rate','aurbach','long_ce','symmetric_cycle']);
   assert.equal(result[2].paths.length,2);

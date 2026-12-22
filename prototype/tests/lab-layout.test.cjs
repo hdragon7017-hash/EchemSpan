@@ -4,10 +4,10 @@ const {matching,resultRows,statusOf}=require('../ui/lab-layout.js');
 const {merge}=require('../ui/presets.js');
 const t=(zh,en)=>en;
 const items=[
- {path:'D:/CE/First.csv',metadata:{sample_name:'示例A',test_conditions:'20 mA'},data:{metrics:[['CE',0,'%'],['J',1/3,'mA']]}},
- {path:'D:/CE/bad.csv',error:'Incomplete',pending:{status:'导入失败'}},
- {path:'D:/CE/wait.csv',pending:{status:'待计算'},error:'pending',data:{metrics:[]}},
- {path:'D:/CE/Last.csv',data:{metrics:[['J',1.2345678901234567,'mA'],['CE',null,'%'],['J',3,'A']]}}
+ {path:'synthetic/CE/First.csv',metadata:{sample_name:'示例A',test_conditions:'20 mA'},data:{metrics:[['CE',0,'%'],['J',1/3,'mA']]}},
+ {path:'synthetic/CE/bad.csv',error:'Incomplete',pending:{status:'导入失败'}},
+ {path:'synthetic/CE/wait.csv',pending:{status:'待计算'},error:'pending',data:{metrics:[]}},
+ {path:'synthetic/CE/Last.csv',data:{metrics:[['J',1.2345678901234567,'mA'],['CE',null,'%'],['J',3,'A']]}}
 ];
 test('classic selectors filter by display name, original file, experimental metadata and saved status',()=>{
  const original=structuredClone(items);

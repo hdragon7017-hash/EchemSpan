@@ -1,5 +1,7 @@
 # 验证指南
 
+[查看 v0.1.1 合成数据精度报告](PRECISION.md) · [复现脚本](check_synthetic_precision.py)
+
 在项目根目录使用合成或获授权的测试数据进行验证。不要将实验数据或本地路径提交到公开仓库。以下命令是复现入口，不代表已在当前环境运行或通过。
 
 - Python 测试：`python -m unittest discover -s tests`。
