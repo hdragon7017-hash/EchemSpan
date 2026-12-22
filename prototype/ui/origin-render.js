@@ -27,6 +27,6 @@
     const g=canvas.getContext('2d');g.fillStyle='white';g.fillRect(0,0,canvas.width,h);
     images.forEach((im,i)=>g.drawImage(im,i*w,0,w,heights[i]));
     png=canvas.toDataURL('image/png').split(',')[1];
-  }catch(e){console.error(e);}
+  }catch(e){console.error('Preview rendering failed');}
   await invoke('preview_done',{png});
 })();

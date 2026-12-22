@@ -65,6 +65,7 @@ pub fn run() {
     config.visible = false;
     config.skip_taskbar = true;
     tauri::Builder::default()
+        .plugin(crate::offline::navigation())
         .manage(Panels(Mutex::new(panels)))
         .invoke_handler(tauri::generate_handler![preview_panels, preview_done])
         .run(context)

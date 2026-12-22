@@ -222,8 +222,12 @@ if __name__ == '__main__':
         if issue:
             sys.exit(issue)
     elif opts.stage:
+        expected = json.loads((ROOT / 'validation/distribution.json').read_bytes())
         for name in PAIR:
-            issue = inspect_bytes((opts.stage / name).read_bytes(), markers(opts.deny), True)
+            raw = (opts.stage / name).read_bytes()
+            if name == 'WebView2Loader.dll' and hashlib.sha256(raw).hexdigest() != expected[name]:
+                sys.exit('Unreviewed WebView2 loader. Refusing to start the staged application.')
+            issue = inspect_bytes(raw, markers(opts.deny), True)
             if issue:
                 sys.exit(issue)
     elif opts.push:

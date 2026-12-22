@@ -1,7 +1,9 @@
 //! Independent Tafel computation. Report ambiguous fits for manual review.
 use crate::tafel::{es_tafel_cross, es_tafel_fit, es_tafel_search};
 use serde_json::{json, Value};
-use std::{fs, path::Path};
+use std::path::Path;
+#[cfg(test)]
+use std::fs;
 
 fn msg(en: bool, zh: &'static str, english: &'static str) -> String {
     if en { english } else { zh }.into()
@@ -32,9 +34,9 @@ fn parse(bytes: &[u8], en: bool) -> Result<(Vec<f64>, Vec<f64>, [usize; 3]), Str
         }
         s.into_owned()
     };
-    let lines: Vec<_> = text.lines().collect();
+    let mut lines = text.lines();
     let mut header = None;
-    for (i, line) in lines.iter().enumerate() {
+    for line in lines.by_ref() {
         let c = columns(line);
         let p = c.iter().position(|s| {
             matches!(
@@ -60,11 +62,11 @@ fn parse(bytes: &[u8], en: bool) -> Result<(Vec<f64>, Vec<f64>, [usize; 3]), Str
                     "Potential must use V and current must use A.",
                 ));
             }
-            header = Some((i, p, a));
+            header = Some((p, a));
             break;
         }
     }
-    let (i, p, a) = header.ok_or_else(|| {
+    let (p, a) = header.ok_or_else(|| {
         msg(
             en,
             "找不到电位和电流表头。",
@@ -73,7 +75,7 @@ fn parse(bytes: &[u8], en: bool) -> Result<(Vec<f64>, Vec<f64>, [usize; 3]), Str
     })?;
     let (mut x, mut current) = (Vec::new(), Vec::new());
     let mut skipped = [0usize; 3];
-    for line in &lines[i + 1..] {
+    for line in lines {
         if line.trim().is_empty() {
             continue;
         }
@@ -239,7 +241,7 @@ fn measurements(
     options: &Value,
     en: bool,
 ) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>, [usize; 3]), String> {
-    let bytes = fs::read(path)
+    let bytes = crate::offline::read_file(path, 256 * 1024 * 1024)
         .map_err(|e| format!("{}: {e}", msg(en, "无法读取文件", "Cannot read file")))?;
     let (x, current, skipped) = parse(&bytes, en)?;
     let area = match options.get("area") {

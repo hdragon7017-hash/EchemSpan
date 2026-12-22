@@ -85,7 +85,14 @@ fn desktop_finish(app: tauri::AppHandle, result: serde_json::Value) {
 
 pub fn run(probe: bool) {
     let mut data = Vec::new();
-    if std::io::stdin().read_to_end(&mut data).is_err() || data.is_empty() {
+    const MAX_SCENE: u64 = 512 * 1024 * 1024;
+    if std::io::stdin()
+        .take(MAX_SCENE + 1)
+        .read_to_end(&mut data)
+        .is_err()
+        || data.is_empty()
+        || data.len() as u64 > MAX_SCENE
+    {
         std::process::exit(2);
     }
     start(probe, data, false, vec![]);
@@ -382,6 +389,7 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
     };
 
     let builder = tauri::Builder::default()
+        .plugin(crate::offline::navigation())
         .manage(Desktop {
             payload: Mutex::new(Some(data)),
             exports: Mutex::new(Vec::new()),
@@ -441,7 +449,7 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
     let app = match builder {
         Ok(app) => app,
         Err(error) => {
-            let _ = writeln!(std::io::stderr(), "{error}");
+            let _ = writeln!(std::io::stderr(), "{}", crate::offline::diagnostic(error));
             std::process::exit(1)
         }
     };
@@ -458,12 +466,48 @@ pub(crate) fn create_output(
     path: &std::path::Path,
     write: impl FnOnce(&mut std::fs::File) -> Result<(), String>,
 ) -> Result<(), String> {
-    let mut file = std::fs::File::create_new(path)
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    // Request DELETE on our new file, so cleanup can target this handle only.
+    // A directory may allow creation but not deletion. In that case, do not
+    // attempt pathname cleanup after failure.
+    let open = |access| {
+        std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .access_mode(access)
+            .share_mode(1) // FILE_SHARE_READ, never allow replacement during writes
+            .open(path)
+    };
+    const WRITE: u32 = 0x4000_0000;
+    const DELETE: u32 = 0x0001_0000;
+    let mut file = open(WRITE | DELETE)
+        .or_else(|e| {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                open(WRITE)
+            } else {
+                Err(e)
+            }
+        })
         .map_err(|e| format!("Choose a new filename / 请使用新文件名：{e}"))?;
     let result = write(&mut file).and_then(|_| file.sync_all().map_err(|e| e.to_string()));
     if result.is_err() {
-        drop(file);
-        let _ = std::fs::remove_file(path);
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn SetFileInformationByHandle(
+                handle: *mut std::ffi::c_void,
+                class: i32,
+                info: *const i32,
+                size: u32,
+            ) -> i32;
+        }
+        // FileDispositionInfo (4), FILE_DISPOSITION_INFO { DeleteFile: TRUE }.
+        // The handle is valid until drop and the BOOL remains alive for the call.
+        if unsafe { SetFileInformationByHandle(file.as_raw_handle(), 4, &1, 4) } == 0 {
+            return Err(
+                "Export failed. Check for incomplete output / 导出失败，请检查未完成的输出文件"
+                    .into(),
+            );
+        }
     }
     result
 }
@@ -640,4 +684,49 @@ async fn workspace_publish(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod output_safety_tests {
+    use super::create_output;
+    use std::{
+        fs,
+        io::Write,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    #[test]
+    fn refuses_existing_sources_and_cleans_failed_writes() {
+        let root = std::env::temp_dir().join(format!(
+            "echemspan-output-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&root).unwrap();
+        let source = root.join("input.xlsx");
+        fs::write(&source, b"synthetic source").unwrap();
+        assert!(create_output(&source, |f| f
+            .write_all(b"changed")
+            .map_err(|e| e.to_string()))
+        .is_err());
+        assert_eq!(fs::read(&source).unwrap(), b"synthetic source");
+        let output = root.join("new.xlsx");
+        assert!(create_output(&output, |f| {
+            f.write_all(b"partial").unwrap();
+            Err("synthetic write error".into())
+        })
+        .is_err());
+        assert!(!output.exists());
+        create_output(&output, |f| {
+            f.write_all(b"complete").map_err(|e| e.to_string())
+        })
+        .unwrap();
+        assert_eq!(fs::read(&output).unwrap(), b"complete");
+        assert!(create_output(&output, |_| Ok(())).is_err());
+        assert_eq!(fs::read(&output).unwrap(), b"complete");
+        fs::remove_dir_all(root).unwrap();
+    }
 }

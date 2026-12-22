@@ -1,7 +1,7 @@
 //! LAND constant-current decoder, half-cell pairing, CE and voltage profiles.
 use serde::Serialize;
 use serde_json::json;
-use std::{fs, path::Path};
+use std::{fs::File, io::Read, path::Path};
 
 #[derive(Serialize, Debug)]
 pub struct Step {
@@ -116,8 +116,29 @@ fn finish(
         issue,
     }
 }
+// Preserve bytes exactly, but stop oversized or growing inputs before allocation.
+pub(crate) fn read_cex(path: &Path) -> Result<Vec<u8>, String> {
+    const LIMIT: u64 = 1024 * 1024 * 1024;
+    let file = File::open(path).map_err(|e| e.to_string())?;
+    let meta = file.metadata().map_err(|e| e.to_string())?;
+    if !meta.is_file() || meta.len() > LIMIT {
+        return Err("CEX exceeds 1 GiB read limit / CEX 超过 1 GiB 读取上限".into());
+    }
+    let bytes = read_cex_limited(file, meta.len())?;
+    if bytes.len() as u64 != meta.len() { return Err("CEX changed during read / 读取时文件已变化".into()); }
+    Ok(bytes)
+}
+fn read_cex_limited<R: Read>(reader: R, limit: u64) -> Result<Vec<u8>, String> {
+    let mut data = Vec::new();
+    data.try_reserve_exact(limit as usize + 1).map_err(|_| "Insufficient memory / 可用内存不足")?;
+    reader.take(limit.saturating_add(1)).read_to_end(&mut data).map_err(|e| e.to_string())?;
+    if data.len() as u64 > limit {
+        return Err("CEX changed during read / 读取时文件已变化".into());
+    }
+    Ok(data)
+}
 pub fn decode(path: &Path) -> Result<Vec<Step>, String> {
-    let data = fs::read(path).map_err(|e| e.to_string())?;
+    let data = read_cex(path)?;
     if data.len() < 80
         || data.len() % 16 != 0
         || !data.starts_with(&[0x10, 0x11, 0x09, 0x88, 1, 0, 4, 0])
@@ -215,6 +236,13 @@ fn profile_step(step: &Step) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    #[test]
+    fn bounded_cex_read_accepts_boundary_and_rejects_excess() {
+        assert_eq!(read_cex_limited(&b"abc"[..], 3).unwrap(), b"abc");
+        assert!(read_cex_limited(&b"abcd"[..], 3).is_err());
+        assert!(read_cex_limited(std::io::repeat(0), 16).is_err());
+    }
     #[test]
     fn profiles_require_usable_steps_even_with_many_samples() {
         let mut s = Step {

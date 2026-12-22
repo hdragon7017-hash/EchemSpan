@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod offline;
 mod analysis;
 mod legacy;
 mod legacy_save;
@@ -245,6 +246,7 @@ fn vector_check(source: PathBuf, output: PathBuf) {
     context.config_mut().app.windows[0].url =
         tauri::WebviewUrl::External("about:blank".parse().unwrap());
     tauri::Builder::default()
+        .plugin(offline::navigation())
         .setup(move |app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -252,12 +254,12 @@ fn vector_check(source: PathBuf, output: PathBuf) {
                     if !output.extension().is_some_and(|s| s.eq_ignore_ascii_case("pdf")) || output.exists() {
                         return Err("Choose a new .pdf filename".to_owned());
                     }
-                    let svg = fs::read_to_string(source).map_err(|e|e.to_string())?;
+                    let svg = String::from_utf8(offline::read_file(&source, 128 * 1024 * 1024)?).map_err(|_| "Invalid SVG encoding")?;
                     let pdf = vector_pdf::convert(handle.clone(), svg).await?;
                     desktop::create_output(&output, |f| f.write_all(&pdf).map_err(|e|e.to_string()))
                 }.await;
                 if let Err(e) = &run {
-                    let _ = writeln!(std::io::stderr(), "{e}");
+                    let _ = writeln!(std::io::stderr(), "{}", crate::offline::diagnostic(e));
                 }
                 handle.exit(if run.is_ok() { 0 } else { 1 });
             });
@@ -268,6 +270,15 @@ fn vector_check(source: PathBuf, output: PathBuf) {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if !offline::initialize() {
+        let _ = writeln!(std::io::stderr(), "Installation check failed. Restore the verified EchemSpan package.");
+        std::process::exit(3);
+    }
+    #[cfg(not(debug_assertions))]
+    std::panic::set_hook(Box::new(|_| {
+        let _ = writeln!(std::io::stderr(), "Unexpected application error. Diagnostic details omitted.");
+    }));
     let started = Instant::now();
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() == 1 && args[0] == "--origin-preview" {
@@ -285,7 +296,7 @@ fn main() {
             .and_then(|output| serde_json::to_writer(std::io::stdout().lock(), &output)
                 .map_err(|e| e.to_string()));
         if let Err(e) = result {
-            let _ = writeln!(std::io::stderr(), "{e}");
+            let _ = writeln!(std::io::stderr(), "{}", crate::offline::diagnostic(e));
             std::process::exit(1);
         }
         return;
@@ -293,7 +304,7 @@ fn main() {
     if args.len()==2 && args[0]=="--cex" {
         match cex::decode(Path::new(&args[1])){
             Ok(steps)=>serde_json::to_writer(std::io::stdout().lock(),&steps).unwrap(),
-            Err(e)=>{let _=writeln!(std::io::stderr(),"{e}");std::process::exit(1)}
+            Err(e)=>{let _=writeln!(std::io::stderr(), "{}", crate::offline::diagnostic(e));std::process::exit(1)}
         }
         return;
     }
@@ -304,12 +315,12 @@ fn main() {
     }
     if args.len()==3 && args[0]=="--xlsx" {
         let result=(|| -> Result<(),String> {
-            let bytes=fs::read(&args[1]).map_err(|e|e.to_string())?;
+            let bytes=offline::read_file(Path::new(&args[1]), 512 * 1024 * 1024)?;
             let input=serde_json::from_slice(&bytes).map_err(|e|e.to_string())?;
             let out=xlsx::workbook(&input)?;
             desktop::create_output(Path::new(&args[2]),|f|f.write_all(&out).map_err(|e|e.to_string()))
         })();
-        if let Err(e)=result{let _=writeln!(std::io::stderr(),"{e}");std::process::exit(1)}
+        if let Err(e)=result{let _=writeln!(std::io::stderr(), "{}", crate::offline::diagnostic(e));std::process::exit(1)}
         return;
     }
     if args.len()==4 && args[0]=="--analyze" {
@@ -347,7 +358,7 @@ fn main() {
         })();
         if let Err(err) = result {
             if let Ok(mut f) = File::create_new(output.with_extension("err")) {
-                let _ = write!(f, "{err}");
+                let _ = write!(f, "{}", offline::diagnostic(err));
             }
             std::process::exit(1)
         }
@@ -360,6 +371,7 @@ fn main() {
         report: probe.then(|| PathBuf::from(&args[2])),
     };
     tauri::Builder::default()
+        .plugin(offline::navigation())
         .manage(Session::default())
         .manage(startup)
         .on_window_event(|window, event| {

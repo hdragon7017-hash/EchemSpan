@@ -252,10 +252,47 @@ pub fn render(
     {
         return Err("Invalid Origin preview or project".into());
     }
-    publish(&target, path)?;
-    if let Err(e) = publish(&png, &path.with_extension("png")) {
-        let _ = std::fs::remove_file(path);
-        return Err(e);
+    // Keep the project handle until its matching preview has been published.
+    // Never unlink an arbitrary path if another process races the second output.
+    let mut project = File::open(&target).map_err(err)?;
+    crate::desktop::create_output(path, |out| {
+        std::io::copy(&mut project, out).map_err(err)?;
+        out.sync_all().map_err(err)?;
+        publish(&png, &path.with_extension("png"))
+    })
+}
+
+#[cfg(test)]
+mod output_safety_tests {
+    use super::check_target;
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    #[test]
+    fn requires_unused_project_and_preview_names() {
+        let root = std::env::temp_dir().join(format!(
+            "echemspan-origin-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&root).unwrap();
+        let path = root.join("figure.opju");
+        assert!(check_target(&path).is_ok());
+        fs::write(path.with_extension("png"), b"synthetic preview").unwrap();
+        assert!(check_target(&path).is_err());
+        assert_eq!(
+            fs::read(path.with_extension("png")).unwrap(),
+            b"synthetic preview"
+        );
+        fs::remove_file(path.with_extension("png")).unwrap();
+        fs::write(&path, b"synthetic source").unwrap();
+        assert!(check_target(&path).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"synthetic source");
+        assert!(check_target(&root.join("figure.txt")).is_err());
+        fs::remove_dir_all(root).unwrap();
     }
-    Ok(())
 }

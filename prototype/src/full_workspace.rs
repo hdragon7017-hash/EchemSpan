@@ -25,6 +25,7 @@ struct Cycle {
 fn config(path: &Path) -> Result<(Vec<Config>, Option<f64>), String> {
     let mut archive = zip::ZipArchive::new(File::open(path).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
+    crate::ndax::validate_entry_count(archive.len())?;
     let raw = crate::analysis::read_entry(&mut archive, "Step.xml")?;
     let xml = if raw.starts_with(&[0xff, 0xfe]) || raw.starts_with(&[0xfe, 0xff]) {
         let enc = if raw[0] == 0xff {

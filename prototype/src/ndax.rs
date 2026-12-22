@@ -278,9 +278,17 @@ pub(crate) fn summarize(points: &[Point], programs: &[Program]) -> Result<Vec<St
     Ok(steps)
 }
 
+pub(crate) fn validate_entry_count(count: usize) -> Result<(), String> {
+    if count > 10000 {
+        Err("Too many NDAX archive entries / NDAX 文件条目过多".into())
+    } else {
+        Ok(())
+    }
+}
 pub(crate) fn decode(path: &Path) -> Result<(Vec<Point>, Vec<Program>), String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    validate_entry_count(zip.len())?;
     let data = read_entry(&mut zip, "data.ndc")?;
     let layout = Layout::new(*data.get(2).ok_or("missing header")?)?;
     let info = read_entry(&mut zip, "data_step.ndc")?;
@@ -408,6 +416,11 @@ pub fn write_frame(path: &Path, mut out: impl Write) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn archive_entry_limit_is_inclusive() {
+        assert!(validate_entry_count(10000).is_ok());
+        assert!(validate_entry_count(10001).is_err());
+    }
 
     #[test]
     fn cycle_directions_and_orphans() {

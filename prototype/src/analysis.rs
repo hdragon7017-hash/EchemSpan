@@ -171,6 +171,7 @@ fn decode(z: &mut zip::ZipArchive<File>, strict: bool) -> Result<Records, String
 pub fn write_records(path: &Path, mut out: impl std::io::Write) -> Result<(), String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    crate::ndax::validate_entry_count(zip.len())?;
     let raw = decode(&mut zip, true)?;
     let send = |out: &mut dyn std::io::Write, bytes: &[u8]| {
         out.write_all(bytes).map_err(|e| e.to_string())
@@ -266,6 +267,7 @@ pub fn analyze_workspace(path: &Path) -> Result<Trace, String> {
 fn analyze_inner(path: &Path, shared: bool) -> Result<Trace, String> {
     let file = File::open(path).map_err(|e| e.to_string())?;
     let mut z = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    crate::ndax::validate_entry_count(z.len())?;
     let program = program(&mut z)?;
     let mut scheduled = HashMap::new();
     let mut starts = Vec::new();

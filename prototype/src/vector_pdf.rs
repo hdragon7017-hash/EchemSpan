@@ -115,11 +115,13 @@ pub async fn convert(app: tauri::AppHandle, svg: String) -> Result<Vec<u8>, Stri
         std::process::id(),
         NEXT_WINDOW.fetch_add(1, Ordering::Relaxed)
     );
+    let permitted = url.clone();
     let window = WebviewWindowBuilder::new(
         &app,
         label,
         WebviewUrl::External("about:blank".parse().unwrap()),
     )
+    .on_navigation(move |u| u.as_str() == "about:blank" || *u == permitted)
     .visible(false)
     .skip_taskbar(true)
     .build()

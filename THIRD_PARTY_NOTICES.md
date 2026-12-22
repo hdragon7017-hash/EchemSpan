@@ -1,6 +1,6 @@
 # Third-party notices · 第三方许可声明
 
-**EchemSpan v0.1.1 · Windows x64**
+**EchemSpan v0.1.1 / v0.1.2 · Windows x64**
 [License](LICENSE) · [Research disclaimer](DISCLAIMER.md) · [Cargo.lock](https://github.com/hdragon7017-hash/EchemSpan/blob/main/prototype/Cargo.lock) · [Python lock](https://github.com/hdragon7017-hash/EchemSpan/blob/main/requirements-lock.txt)
 
 EchemSpan 的非商业条款仅适用于作者有权许可的原创内容。第三方组件沿用各自的许可和版权声明，包括其中允许的商业使用、修改和分发权利。下方列出的第三方姓名与联系信息来自公开许可原文，与项目作者的身份无关。

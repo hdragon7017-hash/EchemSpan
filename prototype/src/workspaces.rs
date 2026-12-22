@@ -178,7 +178,7 @@ pub fn run_cli(args: &[std::ffi::OsString]) {
         serde_json::to_writer(std::io::stdout().lock(), &data).map_err(|e| e.to_string())
     };
     if let Err(e) = run() {
-        let _ = writeln!(std::io::stderr(), "{e}");
+        let _ = writeln!(std::io::stderr(), "{}", crate::offline::diagnostic(e));
         std::process::exit(1);
     }
 }

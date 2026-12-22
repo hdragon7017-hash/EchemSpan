@@ -181,6 +181,7 @@ pub fn temporary() -> Res<Inputs> {
 }
 pub fn open(path: &Path) -> Res<(Value, Inputs)> {
     let mut archive = ZipArchive::new(File::open(path).map_err(err)?).map_err(err)?;
+    if archive.len() > 10000 { return Err("Too many project entries / 项目条目过多".into()); }
     let mut data = Vec::new();
     archive
         .by_name("workspace.json")

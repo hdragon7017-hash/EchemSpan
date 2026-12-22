@@ -1,6 +1,6 @@
 //! LAND symmetric-cell records, preserving clock discontinuities and blank slots.
 use crate::analysis::{median, polarization, Half, Trace};
-use std::{fs, path::Path};
+use std::path::Path;
 #[derive(Clone, Copy)]
 struct Sample {
     clock: u32,
@@ -19,7 +19,7 @@ fn u32_at(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes(b[i..i + 4].try_into().unwrap())
 }
 pub fn analyze(path: &Path) -> Result<Trace, String> {
-    let data = fs::read(path).map_err(|e| e.to_string())?;
+    let data = crate::cex::read_cex(path)?;
     if data.len() < 80
         || data.len() % 16 != 0
         || !data.starts_with(&[0x10, 0x11, 0x09, 0x88, 1, 0, 4, 0])

@@ -310,6 +310,7 @@ pub(crate) fn selected_cycles(
 pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value, String> {
     let mut zip = zip::ZipArchive::new(File::open(path).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
+    crate::ndax::validate_entry_count(zip.len())?;
     let prog = analysis::program(&mut zip)?;
     let (points, programs) = ndax::decode(path)?;
     if prog.windows(2).any(|p| p[0].id >= p[1].id)

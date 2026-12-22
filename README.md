@@ -22,6 +22,8 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 </div>
 
+> 主分支 v0.1.2 已增加离线运行与数据保护检查。[文件大小限制和验证方法](validation/VALIDATION.md#离线与数据安全检查) · [精度复核](validation/PRECISION.md)。上方下载仍为已发布的 v0.1.1。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/WorkbenchDark.png">
   <img src="design/TauriWorkbench.png" width="100%" alt="EchemSpan 首页，按电化学体系选择八个分析工作区">

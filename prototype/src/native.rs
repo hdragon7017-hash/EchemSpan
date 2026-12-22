@@ -1,7 +1,7 @@
 //! Standalone entry point and compatibility routing for the installed workbench.
 use std::{ffi::OsString, io::Write, path::Path, process};
 fn fail(e: impl std::fmt::Display) -> ! {
-    let _ = writeln!(std::io::stderr(), "{e}");
+    let _ = writeln!(std::io::stderr(), "{}", crate::offline::diagnostic(e));
     process::exit(1)
 }
 pub fn dispatch(args: &[OsString]) -> bool {

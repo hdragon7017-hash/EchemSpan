@@ -22,6 +22,8 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 </div>
 
+> The main branch includes v0.1.2 offline and file protection checks. The download above is still v0.1.1. See [input limits and verification](validation/VALIDATION.md#离线与数据安全检查) and [precision results](validation/PRECISION.md) in Chinese.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/en/HomeDark.png">
   <img src="design/en/Home.png" width="100%" alt="EchemSpan home screen with eight analysis workspaces grouped by cell type and method">

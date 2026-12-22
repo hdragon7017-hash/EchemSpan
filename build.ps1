@@ -12,7 +12,11 @@ $outputPath = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     Join-Path $projectRoot $OutputDirectory
 }
 
-if (-not $NativeExe) { $NativeExe = Join-Path $projectRoot 'dist/EchemSpan.exe' }
+if (-not $NativeExe) {
+    & python (Join-Path $projectRoot 'validation/check_bundle.py') (Join-Path $projectRoot 'dist/EchemSpan.exe')
+    if ($LASTEXITCODE -ne 0) { throw 'Installed files differ from the reviewed distribution.' }
+    $NativeExe = Join-Path $projectRoot 'dist/EchemSpan.exe'
+}
 $NativeExe = (Resolve-Path -LiteralPath $NativeExe).Path
 $nativeLoader = Join-Path $projectRoot "dist\WebView2Loader.dll"
 $destination = Join-Path $outputPath "EchemSpan.exe"
