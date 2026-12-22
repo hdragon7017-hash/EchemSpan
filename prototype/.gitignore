@@ -1,3 +1,4 @@
 /gen/
 /target/
-/bin/sample-path.txt
+/bin/*
+!/bin/echemspan_compute.dll

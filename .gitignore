@@ -31,7 +31,6 @@ dist/*
 *.txt
 *.TXT
 !requirements*.txt
-!WindowsVersionInfo.txt
 !samples/synthetic_chi_case1.txt
 !validation/batch-fixtures/**/*.txt
 !validation/batch-fixtures/*.csv

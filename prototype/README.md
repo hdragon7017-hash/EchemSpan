@@ -1,7 +1,7 @@
 # EchemSpan Tauri 工作台、交互图与计算库
 
 
-正式入口为 dist/EchemSpan.exe，默认启动原生首页。开发时使用 `bin/EchemSpan-Symmetric.exe --native-home`。执行 `--native-home-probe` 进行隐藏首页、分组、八个入口、语言、模板、合成数据拟合及项目重开检查。该检查可以在没有 runtime 子目录的环境运行。开发辅助程序的无参数入口保留对称电池查看器。正式构建从项目根目录运行 build.ps1。
+从项目根目录运行 `dist/EchemSpan.exe` 打开原生首页。`--native-home-probe` 检查首页、分组、八个入口、语言、模板、合成拟合及项目重开。开发和发布共用这一份可执行文件。
 
 旧项目通过 src/legacy.rs 导入。运行 `python validation/check_legacy_import.py` 检查原序列化器、损坏数据拒绝及隐藏工作区重开。图形由 ui/chart.js 渲染，ui/vector.js 复用绘图命令生成 SVG。
 `--desktop` 和 `--desktop-probe` 通过继承的标准输入接收场景。前 8 字节为小端 JSON 长度，UTF-8 元数据补齐到 8 字节对齐，之后依次为每条曲线的 X 和 Y 双精度小端数组。输出为逐行 JSON，首行确认就绪，后续行仅传递界面操作或隐藏验证结果。工作台没有开启本地 HTTP 服务。修改 ui 或 src 后重新构建 Tauri 程序，并通过 `node --test prototype/tests/*.test.cjs` 和主程序 `--check-desktop` 验证。
@@ -9,7 +9,7 @@
 
 ## 独立分析
 
-双击 Start-Workspaces.cmd，或执行 `bin\EchemSpan-Symmetric.exe --workspace tafel`。可用方法为 tafel、aurbach、long_ce、cycle_profiles、symmetric_cycle、symmetric_rate、full_cycling 和 full_rate。方法后可加一个或多个本地路径。无参数启动保留原对称电池查看器。分析使用同一可执行文件中的 Rust 代码，不依赖 Python、Qt 或计算 DLL。独立运行需要 WebView2 运行时及同目录的 WebView2Loader.dll。
+在项目根目录执行 `./dist/EchemSpan.exe --workspace tafel`。可用方法为 tafel、aurbach、long_ce、cycle_profiles、symmetric_cycle、symmetric_rate、full_cycling 和 full_rate。方法后可加一个或多个本地路径。工作区使用同一程序中的 Rust 代码，独立运行需要 WebView2 Runtime 及同目录的 WebView2Loader.dll。
 
 `--analyze 方法 文件路径 JSON参数` 输出分析数据，`--workspace-probe 方法 文件路径` 启动隐藏窗口检查实际画布。验证见 validation/check_native_workspaces.py 和 validation/check_workspace_views.py。前者接收明确指定的分析类型和文件，后者依次接收 Tafel、Aurbach、半电池、对称电池、全电池循环和全电池倍率文件路径。
 
@@ -43,7 +43,7 @@ Origin 直连支持单轴、双轴、标记、断点和三套论文模板。`--o
 
 ## 使用
 
-打开 `bin/EchemSpan-Symmetric.exe`，将 NDAX 文件拖入窗口或点击“导入 NDAX”。示例按钮读取同目录 `sample-path.txt` 中的本地路径；也可直接使用导入按钮。
+运行 `./dist/EchemSpan.exe --workspace symmetric_cycle`，将 NDAX 文件拖入窗口或点击导入。倍率分析使用 `symmetric_rate`。
 
 先显示全时长曲线。滚轮按指针位置缩放，拖动平移，双击还原。指针读数取自原始采样点。切换到“极化电压”查看各完整循环的极化值。下方结果表每页 50 圈。“导出电压 CSV”保存全部有效时间和电压，“导出极化 CSV”保存全部有效循环，均与缩放范围和页码无关。请使用新文件名，原型拒绝覆盖已有文件。
 
@@ -63,6 +63,6 @@ node --test prototype/tests/plot.test.cjs
 .venv/Scripts/python.exe prototype/tests/compare.py "样品.ndax" --rounds 3
 ~~~
 
-在具有 Rust Windows x64 和对应 C++ 链接工具的环境下，从 prototype 目录执行 `cargo test --release --locked` 和 `cargo build --release --locked`。本机使用 GNU 工具链，在纯英文临时目录编译以兼容 windres。发布时将 target/release 下的 echemspan-symmetric.exe 重命名为 EchemSpan-Symmetric.exe 并随附同目录 WebView2Loader.dll。前端为本地静态文件，不需要 Node 服务。
+在 Windows x64 Rust 环境从 prototype 目录运行 `cargo test --release --locked`，再从项目根目录运行 `./prototype/build-private.ps1`。编译结果经检查后安装到 dist，开发测试直接使用该文件。前端为本地静态文件，无需 Node 服务。详见[发布指南](../validation/VALIDATION.md)。
 
 蓝电 CEX 由 cex.rs、cex_symmetric.rs 和 full_workspace.rs 处理。对照脚本 validation/check_cex_native.py 和 validation/check_full_cex.py 依次接收 EXE 路径及样品目录。测试数据在本机项目外，不随程序打包。

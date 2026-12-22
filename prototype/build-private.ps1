@@ -17,7 +17,7 @@ try {
     $candidate = Join-Path $target 'release/EchemSpan-Symmetric.exe'
     & python ../validation/check_release_privacy.py --binary $candidate
     if ($LASTEXITCODE) { throw 'Review embedded paths before packaging' }
-    Copy-Item -LiteralPath $candidate -Destination bin/EchemSpan-Symmetric.exe
+    & (Join-Path $PSScriptRoot '../build.ps1') -NativeExe $candidate
 } finally {
     $env:CARGO_ENCODED_RUSTFLAGS = $old
     Pop-Location

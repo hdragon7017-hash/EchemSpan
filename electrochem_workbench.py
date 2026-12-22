@@ -315,7 +315,7 @@ class WorkbenchShell(QWidget):
         brand_row = QHBoxLayout()
         brand_row.setSpacing(7)
         brand_icon = QLabel()
-        brand_icon.setPixmap(QIcon(str(Path(__file__).parent / "design" / "EchemSpan.ico")).pixmap(28, 28))
+        brand_icon.setPixmap(QIcon(str(Path(__file__).parent / "prototype" / "icons" / "icon.ico")).pixmap(28, 28))
         brand_row.addSpacing(5)
         brand_row.addWidget(brand_icon)
         brand_col = QVBoxLayout()

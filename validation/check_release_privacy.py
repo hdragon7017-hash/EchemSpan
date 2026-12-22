@@ -23,9 +23,11 @@ PAIR = ('EchemSpan.exe', 'WebView2Loader.dll')
 HOOKS = {'.githooks/pre-commit', '.githooks/pre-push'}
 TEXT = set('.cjs .cmd .css .gitignore .html .js .json .lock .md .ps1 .py .rs .spec .toml .yml'.split())
 DOCS = {'.gitattributes', 'requirements.txt', 'requirements-lock.txt', 'requirements-dev.txt', 'WindowsVersionInfo.txt'}
-BIN = {'dist/' + n for n in PAIR} | {
-    'prototype/bin/EchemSpan-Symmetric.exe', 'prototype/bin/WebView2Loader.dll',
-    'prototype/bin/echemspan_compute.dll'}
+BIN = {'dist/' + n for n in PAIR} | {'prototype/bin/echemspan_compute.dll'}
+# The original immutable trees still have two extra native files.
+LEGACY_TREES = {BASE, '3add513b76805c9b41fe00f3ddfb68a0c1b72b22',
+                'e4f5c344279296f941fa22b9e676c64ab17f0047'}
+LEGACY_BIN = {'prototype/bin/EchemSpan-Symmetric.exe', 'prototype/bin/WebView2Loader.dll'}
 PROFILE = re.compile(rb'(?i)(?:[a-z]:[/\\]+(?:users|documents and settings)[/\\]+|/(?:home|Users)/[\w.-]+/|BTS\d{2,}-\d+-\d+-\d+)')
 EMBEDDED_DRIVE = re.compile(rb'(?i)(?<![a-z])[a-z]:[/\\](?!/)[\w.\x80-\xff -]+[/\\]')
 DRIVE = re.compile(rb'(?i)(?<![a-z])[a-z]:[/\\](?!/)[\w.\x80-\xff -]+(?:[/\\]|\.[a-z0-9]{1,10}\b)')
@@ -91,6 +93,16 @@ def audit_file(name, raw, approved, private, historical=False):
     return inspect_bytes(name.encode(), private) or inspect_bytes(raw, private, binary, legacy_test, fixture)
 
 
+def verify_distribution(files):
+    expected = json.loads(files.get('validation/distribution.json', b'{}'))
+    if set(expected) != set(PAIR):
+        raise ValueError('Missing reviewed distribution digests')
+    for name in PAIR:
+        raw = files.get('dist/' + name, b'')
+        if not raw.startswith(b'MZ') or hashlib.sha256(raw).hexdigest() != expected[name]:
+            raise ValueError('Unreviewed distribution component: ' + name)
+
+
 def package(entries):
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w') as z:
@@ -127,23 +139,28 @@ def check(tree, archive=None, deny=None, make=None, seen=None):
     if MANIFEST not in files and tree != BASE:
         raise ValueError('Asset inventory missing')
     approved = json.loads(files[MANIFEST] if MANIFEST in files else (ROOT / MANIFEST).read_bytes())
+    if tree == BASE and MANIFEST not in files:
+        approved['design/EchemSpan.ico'] = approved['prototype/icons/icon.ico']
+    if tree not in LEGACY_TREES:
+        verify_distribution(files)
     if set(approved) != {n for n in files if reviewed(n)}:
         raise ValueError('Review the asset inventory')
     # Only these immutable pre-migration commits contain reviewed mock drive paths.
     historical = tree in {BASE, '3add513b76805c9b41fe00f3ddfb68a0c1b72b22'}
     for name, raw in files.items():
-        key = (name, entries[name], approved.get(name), historical)
+        key = (name, entries[name], approved.get(name), historical, tree in LEGACY_TREES)
         if seen is not None and key in seen:
             continue
-        reason = audit_file(name, raw, approved, private, historical)
+        if tree in LEGACY_TREES and name in LEGACY_BIN:
+            reason = inspect_bytes(raw, private, binary=True)
+        else:
+            reason = audit_file(name, raw, approved, private, historical)
         if seen is not None and not reason:
             seen.add(key)
         if reason:
             ref = hashlib.sha256(name.encode()).hexdigest()[:10]
             raise ValueError(f'{reason} (file ID {ref})')
     if make or archive:
-        if files['dist/EchemSpan.exe'] != files['prototype/bin/EchemSpan-Symmetric.exe']:
-            raise ValueError('Stale distribution')
         payload = package(files)
         if make:
             with make.open('xb') as stream:

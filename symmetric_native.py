@@ -6,14 +6,11 @@ import os
 from pathlib import Path
 import struct
 import subprocess
-import sys
 from zipfile import BadZipFile, ZipFile
 
 import numpy as np
 
-ENGINE = Path(__file__).resolve().parent / "prototype/bin/EchemSpan-Symmetric.exe"
-if getattr(sys, "frozen", False) and not ENGINE.is_file():
-    ENGINE = Path(sys.executable).resolve().parent.parent / "EchemSpan.exe"
+ENGINE = Path(__file__).resolve().parent / "dist/EchemSpan.exe"
 RECORD = np.dtype([("time", "<f4"), ("voltage", "<f4"), ("step", "<u4"), ("program", "<i4")])
 _HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

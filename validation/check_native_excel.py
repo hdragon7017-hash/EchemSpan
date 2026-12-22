@@ -8,7 +8,7 @@ import tempfile
 from openpyxl import load_workbook
 
 ROOT=Path(__file__).resolve().parents[1]
-ENGINE=ROOT/'prototype/bin/EchemSpan-Symmetric.exe'
+ENGINE=ROOT/'dist/EchemSpan.exe'
 source=ROOT/'samples/synthetic_chi_case1.txt'
 p=subprocess.run([str(ENGINE),'--analyze','tafel',str(source),json.dumps({'auto':False,'bounds':[-.06,-.03,.03,.06],'area':1.13})],capture_output=True,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
 data=json.loads(p.stdout)

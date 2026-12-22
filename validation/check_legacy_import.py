@@ -71,4 +71,4 @@ def check(exe):
 
 
 if __name__ == "__main__":
-    check(sys.argv[1] if len(sys.argv)>1 else ROOT / "prototype/bin/EchemSpan-Symmetric.exe")
+    check(sys.argv[1] if len(sys.argv)>1 else ROOT / "dist/EchemSpan.exe")

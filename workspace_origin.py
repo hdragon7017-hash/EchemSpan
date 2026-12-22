@@ -1,9 +1,7 @@
 """Write the active Tauri graph to editable Origin columns without refitting."""
-import json
 import math
 from pathlib import Path
 import re
-import sys
 from tempfile import TemporaryDirectory
 
 from origin_output import origin_session, publish_origin_pair
@@ -138,38 +136,3 @@ def export(scene, target):
             if not graph.save_fig(str(preview), width=2400) or not preview.is_file():
                 raise RuntimeError("Origin preview failed")
         publish_origin_pair(project, preview, target, target.with_suffix('.png'))
-
-
-def pipe_stream(code, mode, flags):
-    import os
-    import ctypes
-    import msvcrt
-    if code in (-10, -12):
-        get = ctypes.windll.kernel32.GetStdHandle
-        get.restype = ctypes.c_void_p
-        handle = get(code)
-        if not handle or ctypes.windll.kernel32.GetFileType(ctypes.c_void_p(handle)) != 3:
-            raise ValueError("Expected a pipe")
-        return os.fdopen(msvcrt.open_osfhandle(handle, os.O_BINARY | flags), mode)
-    raise ValueError("Unsupported stream")
-
-
-def read_pipe():
-    source = sys.stdin.buffer if sys.stdin else pipe_stream(-10, 'rb', 0)
-    return source.read()
-
-
-def main(destination):
-    import os
-    try:
-        scene = json.loads(read_pipe())
-        export(scene, destination)
-        return 0
-    except Exception as exc:
-        try:
-            output = sys.stderr.buffer if sys.stderr else pipe_stream(-12,'wb',os.O_WRONLY)
-            output.write(str(exc)[:600].encode('utf8'))
-            output.flush()
-        except Exception:
-            pass
-        return 1

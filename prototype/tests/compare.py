@@ -18,7 +18,7 @@ import NewareNDA  # warm module imports before measuring raw-file analysis
 import ndax_cache
 from symmetric_cycling import read_symmetric
 
-exe = project / 'prototype/bin/EchemSpan-Symmetric.exe'
+exe = project / 'dist/EchemSpan.exe'
 
 
 def compare(path, rounds):

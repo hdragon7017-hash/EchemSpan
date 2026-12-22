@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import unittest
 import zipfile
 
@@ -33,6 +34,17 @@ class Privacy(unittest.TestCase):
         approved = {name: hashlib.sha256(data).hexdigest()}
         self.assertFalse(audit.audit_file(name, data, approved, ()))
         self.assertTrue(audit.audit_file(name, data + b'1', approved, ()))
+
+    def test_distribution(self):
+        files = {'dist/' + n: b'MZ' + n.encode() for n in audit.PAIR}
+        manifest = {n: hashlib.sha256(files['dist/' + n]).hexdigest() for n in audit.PAIR}
+        files['validation/distribution.json'] = json.dumps(manifest)
+        audit.verify_distribution(files)
+        for name in audit.PAIR:
+            with self.assertRaises(ValueError):
+                audit.verify_distribution({**files, 'dist/' + name: b'MZmodified'})
+        for name in audit.LEGACY_BIN:
+            self.assertTrue(audit.audit_file(name, b'MZ', {}, ()))
 
     def test_zip(self):
         files = {'dist/' + n: n.encode() for n in audit.PAIR}

@@ -12,7 +12,6 @@ import os
 import re
 import sys
 import tempfile
-import traceback
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1093,8 +1092,8 @@ def result_matches_signature(result: TafelResult, saved_signature: object) -> bo
 
 
 # Qt and matplotlib UI code remains below the pure analysis functions.
-from PyQt6.QtCore import QMimeData, QPoint, QPointF, QSignalBlocker, QThread, Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QDragEnterEvent, QDropEvent, QIcon, QPixmap
+from PyQt6.QtCore import QSignalBlocker, QThread, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -1528,12 +1527,11 @@ class ManualRangeSelector:
 
 
 def _resource_directory() -> Path:
-    """Return the source directory or PyInstaller's extracted data directory."""
-    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    return Path(__file__).resolve().parent
 
 
 def _app_icon() -> QIcon:
-    return QIcon(str(_resource_directory() / "design" / "EchemSpan.ico"))
+    return QIcon(str(_resource_directory() / "prototype" / "icons" / "icon.ico"))
 
 
 class BatchAnalysisDialog(QDialog):
@@ -4164,14 +4162,15 @@ class TafelMainWindow(QMainWindow):
 
 
 def main(argv: list[str] | None = None) -> int:
-    if argv is None and len(sys.argv) == 3 and sys.argv[1] == "--origin-scene":
-        from workspace_origin import main as origin_scene
-        return origin_scene(sys.argv[2])
+    # Forward product diagnostics and scene export to the standalone executable.
+    args_in = sys.argv[1:] if argv is None else argv
+    if args_in == ["--self-test"] or (len(args_in) == 2 and args_in[0] == "--origin-scene"):
+        import subprocess
+        from symmetric_native import ENGINE
+        return subprocess.call([ENGINE, *args_in], stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr)
     parser = argparse.ArgumentParser(description=APP_NAME)
     parser.add_argument("--check-desktop", action="store_true", help="Verify hidden Tauri home and interactive plot")
-    parser.add_argument("--classic-event", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--classic", action="store_true", help="Use the classic home screen")
-    parser.add_argument("--self-test", action="store_true", help="Verify that the bundled application can load and exit")
     parser.add_argument("--check-ndax", type=Path, help="Check the complete native NDAX frame against NewareNDA")
     parser.add_argument("--check-symmetric", type=Path, help="Check native decoding and the hidden Tauri viewer against the Python reference")
     args = parser.parse_args(argv)
@@ -4181,206 +4180,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.check_symmetric:
         from symmetric_native import verify_native
         return verify_native(args.check_symmetric.resolve())
-    if args.self_test:
-        # Packaging smoke test: no window and no user data, but exercise bundled assets.
-        try:
-            from openpyxl import load_workbook
-            from NewareNDA import read as read_neware_file
-            from aurbach_ce import DEFAULT_TEMPLATE
-            if getattr(sys, "frozen", False):
-                library = compute_native._library()
-                if not all(hasattr(library, name) for name in (
-                    "es_tafel_fit", "es_tafel_search", "es_tafel_cross",
-                    "es_ace_groups", "es_ace_capacity", "es_ace_efficiency",
-                    "es_half_pairs", "es_half_formal", "es_cycle_onset",
-                    "es_full_points", "es_full_ranges", "es_full_retention", "es_full_rate"
-                )):
-                    return 1
-            from aurbach_gui import AurbachDialog
-            from cycle_profiles_origin import DEFAULT_TEMPLATE as CYCLE_PROFILE_TEMPLATE
-            from long_cycle_ce_origin import DEFAULT_TEMPLATE as LONG_CE_TEMPLATE
-
-            app = QApplication.instance() or QApplication([])
-            app.setWindowIcon(_app_icon())
-            window = TafelMainWindow()
-            from PyQt6.QtCore import QSettings
-            from i18n import set_language
-            with tempfile.TemporaryDirectory() as language_dir:
-                preference = QSettings(str(Path(language_dir) / "language.ini"), QSettings.Format.IniFormat)
-                for code, title in (("en", "Workbench"), ("zh_CN", "工作台")):
-                    if not set_language(code, app=app, settings=preference) or window.workbench.top_title.text() != title:
-                        return 1
-            if any(not (_resource_directory() / "design" / "Controls" / name).is_file()
-                   for name in ("up.svg", "down.svg", "check.svg")):
-                return 1
-            if window._workspaces:
-                return 1
-            for route in ("symmetric_cycle", "symmetric_rate", "full_cycling", "full_rate"):
-                window.workbench.show_page(route)
-                if window.workbench.stack.currentWidget() is not window.workspace_for(route):
-                    return 1
-            window.workbench.show_page("home")
-            battery_dialog = AurbachDialog(window)
-            if (
-                window.windowTitle() != APP_NAME
-                or window.windowIcon().isNull()
-                or window.workbench.current_page != "home"
-                or classify_import("示例-ACE-1.ndax") is not ImportMethod.AURBACH_CE
-                or not callable(read_neware_file)
-                or not DEFAULT_TEMPLATE.is_file()
-                or not LONG_CE_TEMPLATE.is_file()
-                or not CYCLE_PROFILE_TEMPLATE.is_file()
-                or window.aurbach_workspace.tabs.count() != 3
-                or window.long_cycle_workspace.tabs.count() != 3
-                or not battery_dialog.run_button.isEnabled()
-            ):
-                return 1
-            window.workbench.show_page("cycle_profiles")
-            if window.long_cycle_workspace.tabs.currentWidget() is not window.long_cycle_workspace.profile_page:
-                return 1
-            battery_dialog.close()
-            window.show_error = lambda message: (_ for _ in ()).throw(TafelError(message))
-            quick_help = HelpDialog("quick_start", window)
-            about_help = HelpDialog("about", window)
-            if (
-                "单文件分析" not in quick_help.browser.toPlainText()
-                or "Origin" not in quick_help.browser.toPlainText()
-                or APP_VERSION not in about_help.browser.toPlainText()
-                or quick_help.browser.openExternalLinks()
-            ):
-                return 1
-            quick_help.close()
-            about_help.close()
-            # The bundled reference fixture spans only -0.07 to 0.07 V.
-            window.cathodic_low.setValue(-0.06)
-            window.cathodic_high.setValue(-0.03)
-            window.anodic_low.setValue(0.03)
-            window.anodic_high.setValue(0.06)
-            window.load_parsed_data(load_chi_file(_resource_directory() / "samples" / "synthetic_chi_case1.txt"))
-            window.calculate()
-            result = window.current_result
-            if result is None or not math.isclose(result.j0_ma_cm2, 0.7293781070910785, rel_tol=1e-8):
-                return 1
-            window.area_input.setValue(2.26)
-            if window.current_result is not None:
-                return 1
-            with tempfile.TemporaryDirectory() as directory:
-                export_path = Path(directory) / "plot_data.xlsx"
-                row_count = export_plot_data_xlsx(export_path, window.data, window.area_input.value(), (-0.06, 0.06))
-                workbook = load_workbook(export_path, data_only=True)
-                data_sheet = workbook["绘图数据"]
-                rows = list(data_sheet.iter_rows(values_only=True))
-                workbook.close()
-                expected_potentials, expected_log_j = select_plot_data(window.data, 2.26, (-0.06, 0.06))
-                if row_count != 13 or rows[0] != ("Potential (V)", "log10[j/(mA cm^-2)]"):
-                    return 1
-                if not all(isinstance(value, (int, float)) for row in rows[1:] for value in row):
-                    return 1
-                if not all(
-                    math.isclose(row[0], float(potential), rel_tol=0.0, abs_tol=1e-14)
-                    and math.isclose(row[1], float(log_value), rel_tol=0.0, abs_tol=1e-14)
-                    for row, potential, log_value in zip(rows[1:], expected_potentials, expected_log_j, strict=True)
-                ):
-                    return 1
-                publication_settings = PublicationFigureSettings(width_in=3.0, height_in=2.5, dpi=120)
-                publication_series = PublicationSeries(
-                    "synthetic", window.data.potentials_v,
-                    calculate_log_current_density(window.data, 1.13), result,
-                )
-                publication_figure = create_single_tafel_figure(publication_series, publication_settings)
-                for image_format in SUPPORTED_FIGURE_FORMATS:
-                    publication_path = export_figure_atomic(
-                        publication_figure, Path(directory) / f"publication_{image_format}", image_format, 120,
-                    )
-                    if not publication_path.is_file() or publication_path.stat().st_size <= 0:
-                        return 1
-                cathodic_only = Path(directory) / "cathodic_only.csv"
-                cathodic_only.write_text(
-                    "Potential/V,Current/A\n-0.06,-1e-3\n-0.05,-1e-3\n-0.04,-1e-3\n",
-                    encoding="utf-8",
-                )
-                batch_rows = create_batch_rows(
-                    [
-                        _resource_directory() / "samples" / "synthetic_chi_case1.txt",
-                        _resource_directory() / "samples" / "synthetic_chi_case1.txt",
-                        cathodic_only,
-                        Path(directory) / "missing.txt",
-                    ],
-                    1.13,
-                    (-0.06, -0.03),
-                    (0.03, 0.06),
-                )
-                batch_rows[1].area_cm2 = 2.26
-                for batch_row in batch_rows:
-                    analyse_batch_row(batch_row)
-                if [batch_row.status for batch_row in batch_rows] != ["成功", "成功", "拟合失败", "导入失败"]:
-                    return 1
-                if not math.isclose(batch_rows[1].result.j0_ma_cm2, batch_rows[0].result.j0_ma_cm2 / 2, rel_tol=1e-8):
-                    return 1
-                from tafel_trend import TrendAnalysisDialog, TrendSettings, analyse_trend, default_trend_inputs, export_trend_png, export_trend_xlsx, make_trend_records
-                trend_inputs = default_trend_inputs(batch_rows)
-                trend_analysis = analyse_trend(trend_inputs, TrendSettings())
-                if len(trend_analysis.summaries) != 2 or len(trend_analysis.included) != 2:
-                    return 1
-                trend_dialog = TrendAnalysisDialog(make_trend_records(batch_rows))
-                trend_dialog.update_analysis()
-                if trend_dialog.analysis is None or not trend_dialog.export_button.isEnabled():
-                    return 1
-                trend_dialog.canvas.draw()
-                trend_xlsx = export_trend_xlsx(Path(directory) / "trend.xlsx", trend_inputs, trend_analysis, trend_analysis.summaries[0].key)
-                trend_png = export_trend_png(Path(directory) / "trend.png", trend_dialog.figure)
-                if not trend_xlsx.is_file() or not trend_png.is_file() or trend_png.stat().st_size <= 0:
-                    return 1
-                trend_dialog.close()
-                batch_path = Path(directory) / "batch.xlsx"
-                export_batch_results_xlsx(batch_path, batch_rows, (-0.04, 0.04))
-                batch_book = load_workbook(batch_path, data_only=True)
-                summary = batch_book["汇总"]
-                batch_headers = [cell.value for cell in summary[1]]
-                first_sheet = summary.cell(2, batch_headers.index("Plot sheet") + 1).value
-                first_batch_plot = list(batch_book[first_sheet].iter_rows(values_only=True))
-                batch_book.close()
-                if (
-                    summary.max_row != 5
-                    or first_batch_plot[0] != ("Potential (V)", "log10[j/(mA cm^-2)]")
-                    or not isinstance(first_batch_plot[1][1], (int, float))
-                ):
-                    return 1
-                import_folder = Path(directory) / "import_folder"
-                import_folder.mkdir()
-                import_file = import_folder / "only.TXT"
-                import_file.write_bytes((_resource_directory() / "samples" / "synthetic_chi_case1.txt").read_bytes())
-                import_discovery = discover_import_paths([import_folder])
-                if len(import_discovery.files) != 1 or not import_discovery.routes_to_batch:
-                    return 1
-                routing_window = TafelMainWindow()
-                routing_window.import_paths([import_folder])
-                if routing_window.data is not None or routing_window.batch_dialog is None or len(routing_window.batch_dialog.rows) != 1:
-                    return 1
-                mime = QMimeData()
-                mime.setUrls([QUrl.fromLocalFile(str(import_folder))])
-                drag_event = QDragEnterEvent(QPoint(1, 1), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-                routing_window.dragEnterEvent(drag_event)
-                if not drag_event.isAccepted():
-                    return 1
-                drop_event = QDropEvent(QPointF(1, 1), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
-                routing_window.dropEvent(drop_event)
-                if len(routing_window.batch_dialog.rows) != 1:
-                    return 1
-                routing_window.batch_dialog.close()
-                routing_window.close()
-            window.canvas.draw()
-            window.close()
-            del app
-            return 0
-        except Exception:
-            diagnostic_path = os.environ.get("TAFEL_SELF_TEST_TRACE")
-            if diagnostic_path:
-                try:
-                    Path(diagnostic_path).write_text(traceback.format_exc(), encoding="utf-8")
-                except OSError:
-                    pass
-            return 1
     app = QApplication(sys.argv)
     initialize_language(app)
     app.setApplicationDisplayName(APP_NAME)
@@ -4389,15 +4188,7 @@ def main(argv: list[str] | None = None) -> int:
     from desktop_host import Desktop, check_desktop
     if args.check_desktop:
         return check_desktop(app, window)
-    Desktop(window, classic=args.classic or args.classic_event).home()
-    if args.classic_event:
-        import json
-        from PyQt6.QtCore import QTimer
-        from desktop_host import dispatch
-        from workspace_origin import read_pipe
-        event = json.loads(read_pipe())
-        if event.get("action") != "classic":
-            QTimer.singleShot(0, lambda: dispatch(window, event))
+    Desktop(window, classic=args.classic).home()
     return app.exec()
 
 

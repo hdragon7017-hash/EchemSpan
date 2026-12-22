@@ -183,11 +183,11 @@ python -m unittest discover -s tests -v
 
 趋势分析测试还覆盖样本标准差、重复分组、数值横轴、基准比值/IE/IP、Tafel β、R² 筛选、Excel 数值与公式安全文本、原子写入失败保护，以及修改输入后必须重新更新分析。
 
-## 经典工作区的启动与加载
+## 原生工作区的启动与验证
 
-首页保留 Tafel 基础控件和绘图环境。Aurbach、半电池长循环、对称电池循环与倍率、全电池循环与倍率共六个工作区在首次进入或直接导入时创建。逐圈充放电与长循环共用工作区。已打开的页面会保留数据和参数，访问更多工作区后内存占用会相应增加。Excel 依赖在读写工作簿或打开趋势分析时加载。
+正式程序位于 `dist/EchemSpan.exe`。直接运行打开工作台，使用 `--classic` 打开原生经典布局。开发验证使用同一个程序及同目录的 WebView2 加载器。
 
-在 Windows 项目目录运行 `.\.venv\Scripts\python.exe validation\check_startup.py` 可离屏检查首页加载项，并按访问顺序输出页面名、耗时（秒）和进程工作集（MiB）。首行计时从导入主模块到首页处理两轮 Qt 事件，后续各行从请求切换页面开始。此检查不含单文件 EXE 解压和 Python 解释器启动。
+在项目根目录运行 `python validation/check_standalone.py dist/EchemSpan.exe validation/batch-fixtures/group-a/sample.txt`，可在隔离目录验证首页、经典布局、批量导入、绘图及旧项目重开。
 
 ## 经典工作区的 NDAX 读取和选圈
 
@@ -217,24 +217,24 @@ python -m unittest discover -s tests -v
 
 导入后选中一个样品，点击“交互图”即可在独立窗口缩放完整曲线、查看极化结果或导出 CSV。窗口使用当前分析结果，支持旧 NDAX 和蓝电 CEX，需系统 WebView2 Runtime。原工作区可独立使用。
 
-修改 Rust 或交互图前端后，先按 prototype/README.md 重建并更新 prototype/bin 中的 EXE 和 WebView2Loader.dll，再执行主程序打包。可用 EchemSpan.exe --check-symmetric "样品.ndax" 输出对称电池记录数和原生指标。与独立 Python 实现的数值比对由验证脚本完成。
+原生和参考工作区统一使用 `dist/EchemSpan.exe`。合成样例的数值和绘图坐标核对方法见[精度报告](validation/PRECISION.md)。
 
 ## 构建 Windows EXE
 
-修改原生代码或前端后，先在项目根目录构建 Rust 程序。以下命令采用 Cargo 默认的输出目录。使用 Windows GNU 工具链时，若 windres 不能处理中文路径，可在纯英文构建目录中编译，保持 prototype 与 templates 为同级目录，并把生成的程序复制回项目的 prototype/bin。保留匹配的 WebView2Loader.dll。
+在项目根目录运行以下命令。Windows GNU 工具链如受 windres 路径限制，可在纯英文路径的完整项目副本中编译。编译前保留同级 templates 目录与 dist 中的加载器。
 
 ```powershell
-cargo test --manifest-path prototype/Cargo.toml --release --locked
-cargo build --manifest-path prototype/Cargo.toml --release --locked
-Copy-Item -LiteralPath prototype/target/release/echemspan-symmetric.exe -Destination prototype/bin/EchemSpan-Symmetric.exe -Force
+Push-Location prototype
+try { cargo test --release --locked } finally { Pop-Location }
+./prototype/build-private.ps1
 ```
 
-默认打包使用 `prototype/bin` 中的原生程序和加载器，在临时目录进行隐藏自检，通过后原子替换同名程序。默认流程不调用 Python、pip、PyInstaller 或 UPX。对已有目录打包时保留用户文件。发布原生程序请选择干净的目录，核对两份程序文件的哈希和体积。
+重建脚本会调用 `build.ps1 -NativeExe`，在临时目录执行隐私检查及隐藏自检，成功后才替换主程序。单独运行 `build.ps1` 只复核当前 dist，也可用 `-OutputDirectory` 输出到独立目录。开发检查需要 Python，用户运行软件无需 Python。重新编译后按[发布指南](validation/VALIDATION.md)审核并更新文件摘要。
 
 ```powershell
 .\build.ps1
 .\.venv\Scripts\python.exe validation\check_bundle.py dist\EchemSpan.exe
-.\.venv\Scripts\python.exe validation\check_standalone.py dist\EchemSpan.exe "实际的 CHI 样品.txt"
+python validation/check_standalone.py dist/EchemSpan.exe validation/batch-fixtures/group-a/sample.txt
 ```
 
 后两条为开发验证。`--self-test` 与 `--check-desktop` 在隐藏 WebView2 中核对八个方法入口、离线帮助、语言切换、合成拟合、工作区重开、趋势图、Excel 和矢量 PDF，失败返回非零退出码。`--classic-probe` 额外检查原生经典布局。打包不提供经典组件选项。

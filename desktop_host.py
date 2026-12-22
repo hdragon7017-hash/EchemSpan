@@ -81,16 +81,7 @@ class Desktop(QObject):
         self.launch("plot", snapshot)
 
     def launch(self, kind, payload):
-        import sys
-        from pathlib import Path
-        from PyQt6.QtCore import QProcessEnvironment
         process = QProcess(self)
-        env = QProcessEnvironment.systemEnvironment()
-        env.insert("ECHEMSPAN_ORIGIN_HOST", sys.executable)
-        env.remove("ECHEMSPAN_ORIGIN_SCRIPT")
-        if not getattr(sys, "frozen", False):
-            env.insert("ECHEMSPAN_ORIGIN_SCRIPT", str(Path(__file__).with_name("tafel_analyzer.py").resolve()))
-        process.setProcessEnvironment(env)
         self.children_running[kind] = process
         timer = QTimer(process)
         timer.setSingleShot(True)

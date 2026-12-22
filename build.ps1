@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = "dist"
+    [string]$OutputDirectory = "dist",
+    [string]$NativeExe
 )
 
 $ErrorActionPreference = "Stop"
@@ -11,11 +12,12 @@ $outputPath = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
     Join-Path $projectRoot $OutputDirectory
 }
 
-$nativeExe = Join-Path $projectRoot "prototype\bin\EchemSpan-Symmetric.exe"
-$nativeLoader = Join-Path $projectRoot "prototype\bin\WebView2Loader.dll"
+if (-not $NativeExe) { $NativeExe = Join-Path $projectRoot 'dist/EchemSpan.exe' }
+$NativeExe = (Resolve-Path -LiteralPath $NativeExe).Path
+$nativeLoader = Join-Path $projectRoot "dist\WebView2Loader.dll"
 $destination = Join-Path $outputPath "EchemSpan.exe"
 $loader = Join-Path $outputPath "WebView2Loader.dll"
-foreach ($file in @($nativeExe, $nativeLoader)) {
+foreach ($file in @($NativeExe, $nativeLoader)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing native input: $file" }
 }
 if (-not (Test-Path -LiteralPath $outputPath)) {
@@ -27,7 +29,7 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 $entry = Join-Path $stage "EchemSpan.exe"
 $stagedLoader = Join-Path $stage "WebView2Loader.dll"
 try {
-    Copy-Item -LiteralPath $nativeExe -Destination $entry
+    Copy-Item -LiteralPath $NativeExe -Destination $entry
     Copy-Item -LiteralPath $nativeLoader -Destination $stagedLoader
     if ((Get-Item -LiteralPath $entry).Length + (Get-Item -LiteralPath $stagedLoader).Length -gt 16MB) {
         throw "The native application is larger than 16 MiB."
@@ -43,6 +45,10 @@ try {
     }
     if (-not (Test-Path -LiteralPath $loader)) { [IO.File]::Move($stagedLoader, $loader) }
     if (Test-Path -LiteralPath $destination) {
+        if ((Get-FileHash -LiteralPath $entry).Hash -eq (Get-FileHash -LiteralPath $destination).Hash) {
+            Write-Host "Verified: $destination"
+            return
+        }
         [IO.File]::Replace($entry, $destination, [System.Management.Automation.Language.NullString]::Value)
     } else {
         [IO.File]::Move($entry, $destination)
