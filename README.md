@@ -10,6 +10,8 @@
 
 # EchemSpan
 
+[![非商业科研免费 · 商用需授权](https://img.shields.io/badge/License-Noncommercial-087F78?style=flat-square)](LICENSE)　[非商业科研免费 · 商用需授权](LICENSE)
+
 **电化学数据分析与科研绘图工作台**
 
 从 Tafel 拟合到电池循环分析，在同一个工作区核对原始数据、比较样品、导出论文图和可编辑的 Origin 工程。
@@ -85,3 +87,17 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 ## 文档与验证
 
 [完整操作指南](GUIDE.md)　·　[趋势分析方法](TREND_METHODS.md)　·　[数值与导出验证](validation/VALIDATION.md)　·　[合成数据精度报告](validation/PRECISION.md)　·　[构建与开发](prototype/README.md)　·　[反馈问题](https://github.com/hdragon7017-hash/EchemSpan/issues)
+
+## 使用许可与论文引用
+
+**© 2026 hdragon7017-hash**　·　[完整许可](LICENSE)　·　[第三方声明](THIRD_PARTY_NOTICES.md)　·　[科研使用声明](DISCLAIMER.md)
+
+个人学习、非商业教学和非商业科研可免费使用，可在许可范围内自行修改。可以在论文、学位论文、报告和补充材料中发表分析结果与图表。你的数据权利归你所有。
+
+企业内部研发、商业委托分析、付费服务、商业集成和转售须事先取得书面许可。对外分发软件或修改版须遵守[许可条件](LICENSE)，欢迎直接分享[官方下载链接](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)。这是自定义的源码可见许可，第三方组件沿用各自条款。
+
+如软件对研究有帮助，欢迎自愿引用。点击仓库首页的 **Cite this repository** 或查看 [CITATION.cff](CITATION.cff)。
+
+> hdragon7017-hash (2026). *EchemSpan* (v0.1.1) [计算机软件]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.1).
+
+[商业授权咨询](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry)为公开页面。请只说明一般需求，勿上传实验数据、个人联系方式或保密材料。

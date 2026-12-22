@@ -20,9 +20,17 @@ def git(*args, **kwargs):
 BASE = '07efbc2ff7efebd1c34e063f0e9d395cf92424e0'
 MANIFEST = 'validation/reviewed-assets.json'
 PAIR = ('EchemSpan.exe', 'WebView2Loader.dll')
+LEGAL = ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'DISCLAIMER.md', 'CITATION.cff')
+# Only the exact public copyright lines in adler2, strsim and MinGW-w64.
+# Any change, including an added address, restores the normal email check.
+UPSTREAM_CREDITS = {
+    'cee6a6bb0e7f88316d546588252daf826d56949cb844a6635e286fbaf6f60013',
+    '467a7bfea294347410779482ac13be7116356cfbdbadfd996c1c4b2d40c282c8',
+    'e07c242140bf93ad1b1d94f996837950e85b87a5b71aa01e552b5135cdf8da46',
+}
 HOOKS = {'.githooks/pre-commit', '.githooks/pre-push'}
 TEXT = set('.cjs .cmd .css .gitignore .html .js .json .lock .md .ps1 .py .rs .spec .toml .yml'.split())
-DOCS = {'.gitattributes', 'requirements.txt', 'requirements-lock.txt', 'requirements-dev.txt', 'WindowsVersionInfo.txt'}
+DOCS = set(LEGAL) | {'.gitattributes', 'requirements.txt', 'requirements-lock.txt', 'requirements-dev.txt', 'WindowsVersionInfo.txt'}
 BIN = {'dist/' + n for n in PAIR} | {'prototype/bin/echemspan_compute.dll'}
 # The original immutable trees still have two extra native files.
 LEGACY_TREES = {BASE, '3add513b76805c9b41fe00f3ddfb68a0c1b72b22',
@@ -45,12 +53,16 @@ def markers(deny=None):
                  for enc in ('utf8', 'utf-16-le'))
 
 
-def inspect_bytes(raw, private, binary=False, historical=False, fixture=False):
+def inspect_bytes(raw, private, binary=False, historical=False, fixture=False, notices=False):
     lower = raw.lower()
     if any(m in lower for m in private):
         return 'local identifier'
     for value in (raw, raw.replace(b'\0', b'')) if binary else (raw,):
-        if PROFILE.search(value) or MAIL.search(value):
+        mail = MAIL.search(value)
+        if mail and notices:
+            mail = any(hashlib.sha256(line).hexdigest() not in UPSTREAM_CREDITS
+                       for line in value.split(b'\n') if MAIL.search(line))
+        if PROFILE.search(value) or mail:
             return 'profile, email or instrument identifier'
         if not historical and (EMBEDDED_DRIVE if binary else DRIVE).search(value):
             return 'absolute path'
@@ -90,7 +102,7 @@ def audit_file(name, raw, approved, private, historical=False):
         return 'unapproved file type or location'
     binary = name in BIN or ext in {'.png', '.ico', '.opju', '.otpu'}
     legacy_test = historical and name.startswith(('prototype/tests/', 'tests/', 'validation/check_'))
-    return inspect_bytes(name.encode(), private) or inspect_bytes(raw, private, binary, legacy_test, fixture)
+    return inspect_bytes(name.encode(), private) or inspect_bytes(raw, private, binary, legacy_test, fixture, name == "THIRD_PARTY_NOTICES.md")
 
 
 def verify_distribution(files):
@@ -106,10 +118,13 @@ def verify_distribution(files):
 def package(entries):
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w') as z:
-        for name in PAIR:
+        for name in PAIR + LEGAL:
+            data = entries['dist/' + name if name in PAIR else name]
+            if not data.strip():
+                raise ValueError('Empty release file: ' + name)
             info = zipfile.ZipInfo('EchemSpan/' + name)
             info.create_system = 0
-            z.writestr(info, entries['dist/' + name], zipfile.ZIP_DEFLATED, compresslevel=9)
+            z.writestr(info, data, zipfile.ZIP_DEFLATED, compresslevel=9)
     return out.getvalue()
 
 

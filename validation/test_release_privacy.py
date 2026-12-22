@@ -46,13 +46,28 @@ class Privacy(unittest.TestCase):
         for name in audit.LEGACY_BIN:
             self.assertTrue(audit.audit_file(name, b'MZ', {}, ()))
 
+    def test_upstream_credits_are_exact_and_scoped(self):
+        name = "THIRD_PARTY_NOTICES.md"
+        lines = (audit.ROOT / name).read_bytes().splitlines()
+        credits = [line for line in lines if audit.MAIL.search(line)]
+        self.assertEqual({hashlib.sha256(line).hexdigest() for line in credits},
+                         audit.UPSTREAM_CREDITS)
+        for line in credits:
+            self.assertFalse(audit.audit_file(name, line, {}, ()))
+            self.assertTrue(audit.audit_file(name, line + b" changed", {}, ()))
+            self.assertTrue(audit.audit_file("README.md", line, {}, ()))
+
     def test_zip(self):
         files = {'dist/' + n: n.encode() for n in audit.PAIR}
+        with self.assertRaises(KeyError):
+            audit.package(files)
+        files.update({n: n.encode() for n in audit.LEGAL})
+        self.assertTrue(audit.audit_file('THIRD_PARTY_NOTICES.md', b'new' + b'@private.invalid', {}, ()))
         files['private.csv'] = b'not for release'
         payload = audit.package(files)
         self.assertEqual(payload, audit.package(files))
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(z.namelist(), ['EchemSpan/' + n for n in audit.PAIR])
+            self.assertEqual(z.namelist(), ['EchemSpan/' + n for n in audit.PAIR + audit.LEGAL])
             self.assertIsNone(z.testzip())
-            for n in audit.PAIR:
-                self.assertEqual(z.read('EchemSpan/' + n), files['dist/' + n])
+            for n in audit.PAIR + audit.LEGAL:
+                self.assertEqual(z.read('EchemSpan/' + n), files['dist/' + n if n in audit.PAIR else n])

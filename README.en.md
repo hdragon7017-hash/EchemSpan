@@ -10,6 +10,8 @@
 
 # EchemSpan
 
+[![Free for noncommercial research · Commercial license required](https://img.shields.io/badge/License-Noncommercial-087F78?style=flat-square)](LICENSE)　[Free for noncommercial research · Commercial license required](LICENSE)
+
 **Electrochemical data analysis and scientific plotting**
 
 Fit Tafel curves, analyze battery cycling data, and compare samples. Review the raw measurements alongside your results, then export publication figures or editable Origin projects.
@@ -87,3 +89,17 @@ Inspect the fitted lines and their intersection, then export the results to Exce
 The detailed guides and validation records below are in Chinese.
 
 [User guide](GUIDE.md)　·　[Trend analysis methods](TREND_METHODS.md)　·　[Numerical and export validation](validation/VALIDATION.md)　·　[Synthetic precision report (Chinese)](validation/PRECISION.md)　·　[Build instructions](prototype/README.md)　·　[Report an issue](https://github.com/hdragon7017-hash/EchemSpan/issues)
+
+## License and citation
+
+**© 2026 hdragon7017-hash**　·　[License](LICENSE)　·　[Third-party notices](THIRD_PARTY_NOTICES.md)　·　[Research disclaimer](DISCLAIMER.md)
+
+Personal study, noncommercial teaching and noncommercial research are free of charge. Private modifications are permitted within the license terms. You retain your rights in your data and may publish figures and results from permitted use in papers, theses, reports and supplementary materials.
+
+Internal business R&D, commercial contract analysis, paid services, commercial integration and resale require prior written permission. See the [license](LICENSE) before redistributing software or modifications. Please share the [official download](https://github.com/hdragon7017-hash/EchemSpan/releases/latest). This is a custom source-available license. Third-party terms continue to apply.
+
+Citation is welcome and voluntary. Choose **Cite this repository** on GitHub or see [CITATION.cff](CITATION.cff).
+
+> hdragon7017-hash (2026). *EchemSpan* (v0.1.1) [Computer software]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.1).
+
+[Licensing inquiries](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry) are public. Please post only a general request and leave out personal contact information, research data and confidential details.
