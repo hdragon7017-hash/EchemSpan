@@ -1,0 +1,7 @@
+.githooks/* text eol=lf
+*.exe binary
+*.dll binary
+*.opju binary
+*.otpu binary
+*.png binary
+*.ico binary

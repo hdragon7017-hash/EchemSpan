@@ -1,0 +1,41 @@
+import hashlib
+import io
+import unittest
+import zipfile
+
+import check_release_privacy as audit
+
+
+class Privacy(unittest.TestCase):
+    def test_profiles(self):
+        sample = 'X:' + '/Users/' + 'Synthetic/person.txt'
+        for enc in ['utf8', 'utf-16-le']:
+            self.assertTrue(audit.inspect_bytes(sample.encode(enc), (), True))
+        self.assertTrue(audit.inspect_bytes(b'user' + b'@private.invalid', ()))
+        self.assertFalse(audit.inspect_bytes(b'bot@users.noreply.github.com', ()))
+        self.assertTrue(audit.inspect_bytes(b'test-value', (b'value',)))
+
+    def test_uploads(self):
+        for name in ['private.ndax', 'data.csv', 'x.xlsx', 'tmp.opju', '.env.local',
+                     'design/new.png', 'tests/data.zip', 'copy.exe', 'other.bin']:
+            self.assertTrue(audit.audit_file(name, b'Synthetic', {}, ()))
+        for raw in [b'12,15\n' * 8, b'PK\x03\x04', b'a\0b']:
+            self.assertTrue(audit.audit_file('data.md', raw, {}, ()))
+
+    def test_review(self):
+        name = 'samples/demo.txt'
+        data = b'Synthetic\n1,2'
+        approved = {name: hashlib.sha256(data).hexdigest()}
+        self.assertFalse(audit.audit_file(name, data, approved, ()))
+        self.assertTrue(audit.audit_file(name, data + b'1', approved, ()))
+
+    def test_zip(self):
+        files = {'dist/' + n: n.encode() for n in audit.PAIR}
+        files['private.csv'] = b'not for release'
+        payload = audit.package(files)
+        self.assertEqual(payload, audit.package(files))
+        with zipfile.ZipFile(io.BytesIO(payload)) as z:
+            self.assertEqual(z.namelist(), ['EchemSpan/' + n for n in audit.PAIR])
+            self.assertIsNone(z.testzip())
+            for n in audit.PAIR:
+                self.assertEqual(z.read('EchemSpan/' + n), files['dist/' + n])

@@ -32,6 +32,8 @@ try {
     if ((Get-Item -LiteralPath $entry).Length + (Get-Item -LiteralPath $stagedLoader).Length -gt 16MB) {
         throw "The native application is larger than 16 MiB."
     }
+    & python (Join-Path $projectRoot 'validation/check_release_privacy.py') --stage $stage
+    if ($LASTEXITCODE -ne 0) { throw 'Privacy audit failed before installation.' }
     $probe = Start-Process -FilePath $entry -ArgumentList "--self-test" -WorkingDirectory $stage -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput (Join-Path $stage "test.json")
     if ($probe.ExitCode -ne 0) { throw "Native self-test failed ($($probe.ExitCode))." }
     $report = Get-Content -LiteralPath (Join-Path $stage "test.json") -Raw -Encoding UTF8 | ConvertFrom-Json

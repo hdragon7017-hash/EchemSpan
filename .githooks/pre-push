@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+exec python validation/check_release_privacy.py --push

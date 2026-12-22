@@ -9,3 +9,14 @@
 - Origin 导出检查需要已安装的 Origin 和相应环境；参见 `validation/check_origin_workflow.py` 的参数。应在临时目录使用合成数据，检查保存、只读重开及曲线坐标。
 
 检查结果取决于输入、依赖与系统环境。记录复现结果时应注明版本、输入来源、命令及未覆盖的路径，避免披露私人数据。
+
+## 发布前隐私检查
+
+本仓库使用 Python 3.10+ 和 Git。每个新克隆先查看已有 hooks，确认无冲突后运行 `git config --local core.hooksPath .githooks`。提交时检查暂存树，推送前从 v0.1.1 基线逐个核对中间提交、邮箱和标签。请使用 GitHub 隐私邮箱。GitHub Actions 在推送或 PR **到达服务器后**复查，无法替代本地拦截。不要跳过钩子或在网页直接上传未审核的文件。
+
+- 可在本地忽略的 `build/deny-local.txt` 逐行填写需要拦截的专属标记，UTF-8 编码。不要把该文件或内容提交到仓库，远程检查不包含这份名单。
+- 运行 `python validation/check_release_privacy.py --history HEAD`。检查结果中的文件编号是相对路径 UTF-8 字节的 SHA-256 前 10 位。仅在本机通过 `python -c "import hashlib, subprocess; print([(hashlib.sha256(n).hexdigest()[:10], n.decode()) for n in subprocess.check_output(['git','ls-files','-z']).split(bytes(1)) if n])"` 对照。
+- 新增或修改示例、截图、图标及模板时，先人工检查合成数据来源、画面、内嵌预览、隐藏工作表和元数据。逐项审核后，用 `python -c "import hashlib, subprocess, sys; print(hashlib.sha256(subprocess.check_output(['git','show',':'+sys.argv[1]])).hexdigest())" FILE` 计算已暂存内容的摘要，仅更新 `validation/reviewed-assets.json` 对应项。校验值只证明内容未变，不能代替人工审核。
+- Windows 开发环境执行 `./prototype/build-private.ps1` 重建程序并重映射编译路径，再执行 `./build.ps1` 检查待安装程序和八个入口。完成数值及绘图回归后将审核过的程序和源码一起提交。
+- 在本地运行 `python -m unittest discover -s validation -p test_release_privacy.py` 和 `python validation/check_release_privacy.py --make build/preview.zip`。输出路径必须尚不存在。使用 `--archive build/preview.zip` 在同一环境复核，压缩实现差异可能影响 ZIP 字节。
+- 新版本更新版本号、文档与下载链接，推送通过检查的 main 和指向同一提交的轻量标签 vX.Y.Z。在 Actions 手动运行 Publish verified Windows ZIP，选择 main 并填写该标签。流程只打包已提交的程序，校验后创建草稿、回下载核对摘要、再公开。失败时先检查草稿，禁止直接覆盖已有发行版。不要绕过流程手动上传附件。

@@ -1,0 +1,64 @@
+name: Publish verified Windows ZIP
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing tag on main HEAD (vX.Y.Z)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency: publish-windows
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python -m unittest discover -s validation -p test_release_privacy.py
+      - run: python validation/check_release_privacy.py --history HEAD
+      - id: pack
+        env:
+          TAG: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse "refs/tags/$TAG")" = "$GITHUB_SHA"
+          test "v$(jq -r .version prototype/tauri.conf.json)" = "$TAG"
+          python validation/check_release_privacy.py --make verified.zip
+          echo "digest=$(sha256sum verified.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          TAG: ${{ inputs.version }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          file="EchemSpan-$TAG-Windows-x64.zip"
+          python validation/check_release_privacy.py --make "$file"
+          echo "$DIGEST  $file" | sha256sum -c -
+      - env:
+          TAG: ${{ inputs.version }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file="EchemSpan-$TAG-Windows-x64.zip"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release create "$TAG" "$file" --verify-tag --draft --title "EchemSpan $TAG · Windows x64" --notes "Windows x64 · Extract both files together. ZIP SHA-256: $DIGEST"
+          gh release download "$TAG" --pattern "$file" --dir audit
+          echo "$DIGEST  audit/$file" | sha256sum -c -
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release edit "$TAG" --draft=false

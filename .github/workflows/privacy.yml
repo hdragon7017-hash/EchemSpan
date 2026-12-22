@@ -1,0 +1,15 @@
+name: Privacy audit
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python -m unittest discover -s validation -p test_release_privacy.py
+      - run: python validation/check_release_privacy.py --history HEAD
+      - run: python validation/check_release_privacy.py --make preview.zip
