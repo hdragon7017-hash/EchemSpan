@@ -208,12 +208,14 @@ fn sections(path: &Path) -> Result<Sections, String> {
     let f = File::open(path).map_err(|e| e.to_string())?;
     if ext == "csv" {
         let size = f.metadata().map_err(|e| e.to_string())?.len();
+        let bytes = read_limited(f, size)?;
+        crate::source::observe(path, &bytes);
         return Ok(vec![(
             path.file_name()
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into_owned(),
-            csv_rows(&decode_csv(&read_limited(f, size)?)?)?,
+            csv_rows(&decode_csv(&bytes)?)?,
         )]);
     }
     if ext != "xlsx" {

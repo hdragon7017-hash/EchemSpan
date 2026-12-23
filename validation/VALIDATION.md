@@ -31,6 +31,42 @@ v0.1.3 在桌面端默认启用启动清理。进入首页侧栏或工作区「�
 
 本机以合成数据对照 v0.1.2 与 v0.1.3，采用[精度报告](PRECISION.md)中相同的 10 mg 全电池设置。八个工作区的分析 JSON 逐字节一致，主图与科研预览共 16 幅图像解码后像素一致。独立双进程检查验证了占用跳过、异常退出后的清理以及 Windows 目录联接保护。已检查 Origin 预览，没有在 Origin 本体中重开工程。
 
+## v0.1.4 原始数据一致性与安全保存
+
+- 桌面工作区对实际输入字节计算 SHA-256。文本、CSV 和 CEX 复用已读取的字节，NDAX 与 XLSX 在同一读取锁下顺序读取一次原始归档。程序不另建文件指纹数据库。正在被其他程序写入的源文件可能需要等写入结束后再导入。
+- 新建 `.esproj` 在写入每个样品时核对原始指纹。附带的 `integrity.json` 记录格式与软件版本、样品数量、输入总字节数，以及工作区、样品和可选旧项目快照的长度和摘要。清单使用归档内部名称。用户选择附带旧项目时，原快照本身可能含有历史路径和测量数据。
+- 打开时先检查配置和清单，再边提取边校验，全部通过后才替换工作区。缺少清单和标记的旧项目可以打开，另存新项目后才有完整性记录。摘要用于检查内容变化，不能证明来源或防止蓄意重写。
+- Windows 用户导出先写入目标文件夹内的临时文件，完成同步和格式检查后再用文件句柄改成最终名称，拒绝替换同名文件。目录需要允许创建、读取、改名和删除临时文件。打开项目时会完整校验样品，保存时不重复读取已写入的全部样品。
+- Origin 工程和 PNG 均通过检查后按顺序发布。发布工程失败时尝试回滚预览。两个文件不具备跨文件事务保证。进程异常退出或断电仍可能留下临时文件或单独的预览，程序不会遍历用户目录清理这些文件。
+
+在项目根目录运行 `python validation/check_project_integrity.py`，通过桌面导入入口检查合成新旧项目和七类异常。测试重新生成 ZIP 校验值并检查源文件未变。在 `prototype` 下运行 `cargo test --release --locked`，覆盖相同文件时间和长度下的内容变化、失败写入、并发同名冲突、进程中断及 Origin 预览回滚。
+
+### 本机合成数据复核
+
+以 v0.1.3 为对照，本机 Windows x64 的八个工作区分析 JSON 逐字节相同，主图和科研预览共 16 幅图解码为 RGBA 后逐像素相同。合成数据使用上述 10 mg 全电池设置。新旧项目及七类异常输入共 9 项导入验证通过。Excel、PDF、旧项目及 Origin 预览测试通过。使用合成 Aurbach 数据导出一份 Origin 工程和 PNG，实际在 Origin 中只读打开工程，核对了曲线数量、XY 值与颜色。
+
+时间为两版交替执行、预热后各轮总耗时的中位数。命令行测试包含进程启动，不经过桌面端的源文件指纹流程。桌面探针包含 WebView2 启动，受系统调度影响。结果仅适用于本机及本次样例。
+
+| 测试范围 | 轮数 | v0.1.3 | v0.1.4 |
+| --- | ---: | ---: | ---: |
+| 八个工作区各执行一次 `--analyze` | 32 | 132.80 ms | 135.45 ms |
+| `--import-probe` 一次导入 12 份合成 Tafel 文本 | 12 | 741.59 ms | 730.89 ms |
+| Tafel 和对称电池循环各执行一次 `--workspace-probe`，含绘图、项目保存与重开 | 6 | 2310.58 ms | 2430.02 ms |
+
+## Origin 统一样式回归
+
+样式参数见 `templates/ThesisStyle/ThesisStyle.json`。在已安装 Origin 和 originpro 的 Windows 环境依次运行以下命令，测试使用合成输入。运行时请避免同时启动其他 Origin 自动化任务。
+
+```powershell
+node --test prototype/tests/origin-style.test.cjs
+python validation/check_test_origin.py
+python validation/check_origin_style.py dist/EchemSpan.exe --mode quick
+python validation/check_origin_style.py dist/EchemSpan.exe --mode full
+python validation/check_origin_style.py dist/EchemSpan.exe --mode full --classic-layout --routes aurbach full_cycling full_rate
+```
+
+快捷图和完整工程分别生成 OPJU 与 PNG。脚本通过 Origin 只读重开，检查工作表 XY、图层、坐标标题、刻度、颜色、线宽和点型。完整工程还核对审计表及 Tafel 的实测值、拟合段、外推段和交点。图例与曲线的遮挡情况需要结合预览检查。全电池双轴图保留右侧留白，Tafel 保留拟合观测点的独立样式。用户显式设置的线宽、点半径和颜色优先于默认值。
+
 ## 发布前隐私检查
 
 本仓库使用 Python 3.10+ 和 Git。每个新克隆先查看已有 hooks，确认无冲突后运行 `git config --local core.hooksPath .githooks`。提交时检查暂存树，推送前从 v0.1.1 基线逐个核对中间提交、邮箱和标签。请使用 GitHub 隐私邮箱。GitHub Actions 在推送或 PR **到达服务器后**复查，无法替代本地拦截。不要跳过钩子或在网页直接上传未审核的文件。

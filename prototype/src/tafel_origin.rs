@@ -7,6 +7,7 @@ use std::{fs, path::Path};
 #[derive(Deserialize)]
 struct Input {
     source: String,
+    colors: Option<[String; 4]>,
     area: f64,
     // Potential (V), measured current (A), log10(|j| / (mA cm^-2)).
     measured: Vec<[f64; 3]>,
@@ -91,11 +92,21 @@ fn same(a: f64, b: f64) -> bool {
 fn prepare(data: Input, folder: &Path) -> Result<Value, String> {
     let Input {
         source,
+        colors,
         area,
         measured,
         fits,
         cross,
     } = data;
+    if let Some(palette) = &colors {
+        if palette.iter().any(|c| {
+            c.len() != 7
+                || !c.starts_with('#')
+                || !c.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+        }) {
+            return Err("Invalid Origin palette".into());
+        }
+    }
     let [potential, log, density] = cross;
     if source.trim().is_empty()
         || source.chars().any(char::is_control)
@@ -236,7 +247,7 @@ fn prepare(data: Input, folder: &Path) -> Result<Value, String> {
     }
     fs::write(folder.join("results.bin"), numbers).map_err(|e| e.to_string())?;
     Ok(
-        json!({"target":folder.join("Graph.opju"),"style":style,"source":source,
+        json!({"target":folder.join("Graph.opju"),"style":style,"source":source,"colors":colors,
         "sample":display_label(&source),"area":area,"counts":curve.each_ref().map(Vec::len),
         "observations":obs.each_ref().map(Vec::len),"measured":([mx,my].concat()),"fit":([fx,fy].concat()),
         "branches":branches,"cross":cross,"annotation":[annotation(density),annotation(potential).replace('-', "−")],
@@ -264,6 +275,7 @@ mod tests {
     fn example() -> Input {
         Input {
             source: "Synthetic(1).txt".into(),
+            colors: None,
             area: 1.,
             measured: (-3..=3)
                 .map(|i| {

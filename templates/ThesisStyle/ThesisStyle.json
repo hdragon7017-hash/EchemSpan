@@ -1,0 +1,66 @@
+{
+  "name": "EchemSpan Thesis",
+  "version": 1,
+  "colors": [
+    "#97B4CD",
+    "#EB8182",
+    "#FEB48A",
+    "#FEB8F9"
+  ],
+  "font": "Times New Roman",
+  "bold": true,
+  "title_pt": 35,
+  "tick_pt": 25,
+  "legend_pt": 25,
+  "frame_pt": 3,
+  "line_pt": 3,
+  "marker": {
+    "size_pt": 15,
+    "kind": 20,
+    "interior": 8
+  },
+  "tick_length_pt": 8,
+  "minor_ticks": 1,
+  "layouts": {
+    "standard": {
+      "page": [
+        6432,
+        4923
+      ],
+      "frame_pct": [
+        17.86,
+        11.58,
+        68.24,
+        71.77
+      ],
+      "title_x": [
+        0.5,
+        -0.1313
+      ],
+      "title_y": [
+        -0.14,
+        0.5
+      ]
+    },
+    "wide": {
+      "page": [
+        8976,
+        4724
+      ],
+      "frame_pct": [
+        12.82,
+        7.07,
+        78.95,
+        74.81
+      ],
+      "title_x": [
+        0.5,
+        -0.1313
+      ],
+      "title_y": [
+        -0.085,
+        0.5
+      ]
+    }
+  }
+}

@@ -13,13 +13,6 @@ use std::{
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
-fn publish(source: &Path, path: &Path) -> Result<(), String> {
-    let mut input = File::open(source).map_err(err)?;
-    crate::desktop::create_output(path, |f| {
-        std::io::copy(&mut input, f).map(|_| ()).map_err(err)
-    })
-}
-
 fn axis(v: &[Value]) -> Result<f64, String> {
     let lo = v[0].as_f64().ok_or("Missing axis minimum")?;
     let hi = v[1].as_f64().ok_or("Missing axis maximum")?;
@@ -36,7 +29,7 @@ fn axis(v: &[Value]) -> Result<f64, String> {
 }
 
 fn template(scene: &Value) -> Option<&'static [u8]> {
-    if scene["publication"] != true || scene["plotIndex"] != 0 {
+    if scene["plotIndex"].as_u64().unwrap_or(0) != 0 {
         return None;
     }
     match scene["route"].as_str()? {
@@ -81,6 +74,8 @@ pub(crate) fn prepare(scene: &mut Value, folder: &Path) -> Result<Value, String>
         return Err("Invalid font size".into());
     }
     let tpl = template(scene);
+    let style: Value = serde_json::from_str(THESIS_STYLE).map_err(err)?;
+    let defaults = scene["originStyled"] != true && scene["route"].is_string();
     let series = scene["series"].as_array_mut().ok_or("Missing series")?;
     if series.is_empty() || series.len() > 8192 {
         return Err("Invalid series count".into());
@@ -144,6 +139,13 @@ pub(crate) fn prepare(scene: &mut Value, folder: &Path) -> Result<Value, String>
                 meta[key] = v.clone();
             }
         }
+        if defaults {
+            meta["color"] = style["colors"][i % 4].clone();
+            if meta["width"].as_f64() != Some(0.0) {
+                meta["width"] = style["line_pt"].clone();
+            }
+            meta["radius"] = json!(style["marker"]["size_pt"].as_f64().unwrap() / 2.0);
+        }
         *line = meta;
     }
     if counts[0] == 0 || second && counts[1] == 0 {
@@ -192,9 +194,25 @@ pub fn direct(path: &Path, payload: &[u8]) -> Result<(), String> {
     check_target(path)?;
     let mut scene: Value = serde_json::from_slice(payload).map_err(err)?;
     let guard = crate::project::temporary()?;
+    // Workspace exports share the complete project's renderer and specialist
+    // annotations. Keep the untagged, caller-styled low-level bridge compatible.
+    if scene["originStyled"] == true || scene["route"].is_string() {
+        let plot = crate::publication_origin::prepare_plot(&mut scene, &guard.0, 0)?;
+        let request =
+            json!({"target":guard.0.join("Graph.opju"),"quick":true,"plots":[plot],"audit":[]});
+        return render(
+            path,
+            &guard.0,
+            &request,
+            include_str!("publication_origin.ps1"),
+            2400,
+        );
+    }
     let request = prepare(&mut scene, &guard.0)?;
     render(path, &guard.0, &request, include_str!("origin.ps1"), 2400)
 }
+
+const THESIS_STYLE: &str = include_str!("../../templates/ThesisStyle/ThesisStyle.json");
 
 // The script and the template always come from the application resources.
 // Project and sample data are sent separately over stdin and binary columns.
@@ -206,6 +224,13 @@ pub fn render(
     width: u32,
 ) -> Result<(), String> {
     let target = folder.join("Graph.opju");
+    let source = format!(
+        "$esStyle=ConvertFrom-Json '{}'\n{}\n{}",
+        THESIS_STYLE.replace('\'', "''"),
+        include_str!("origin_style.ps1"),
+        script
+    );
+    let script = source.as_str();
     let encoded = STANDARD.encode(
         script
             .encode_utf16()
@@ -252,14 +277,14 @@ pub fn render(
     {
         return Err("Invalid Origin preview or project".into());
     }
-    // Keep the project handle until its matching preview has been published.
-    // Never unlink an arbitrary path if another process races the second output.
     let mut project = File::open(&target).map_err(err)?;
-    crate::desktop::create_output(path, |out| {
-        std::io::copy(&mut project, out).map_err(err)?;
-        out.sync_all().map_err(err)?;
-        publish(&png, &path.with_extension("png"))
-    })
+    let mut preview = File::open(&png).map_err(err)?;
+    crate::safe_output::create_pair(
+        path,
+        |out| std::io::copy(&mut project, out).map(|_| ()).map_err(err),
+        &path.with_extension("png"),
+        |out| std::io::copy(&mut preview, out).map(|_| ()).map_err(err),
+    )
 }
 
 #[cfg(test)]

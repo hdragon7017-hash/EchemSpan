@@ -80,7 +80,7 @@ test('classic full cycling retains user axes, keys and untouched input data',asy
   assert.deepEqual(plot.rightLimits,[0,110]);assert.match(plot.fullCell.condition,/1\.31/);
   assert.deepEqual(data.plots[0].rightLimits,[95,101]);
   const [standard]=(await build({...opts,classicLayout:false})).plots;
-  assert.deepEqual(standard.limits,[0,3,120,140]);assert.equal(standard.fullCell,undefined);
+  assert.deepEqual(standard.limits,[0,3,120,140]);assert.match(standard.fullCell.condition,/1\.31/);
   sample.styles=[{y:[110,155],right:[93,104]}];
   const [custom]=(await build(opts)).plots;
   assert.deepEqual(custom.limits,[0,3,110,155]);assert.deepEqual(custom.rightLimits,[93,104]);

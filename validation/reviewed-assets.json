@@ -23,6 +23,7 @@
   "templates/CycleProfiles.otpu": "836efadee7299ba4348f57e020f1d2ed077deb114755e2c466a94aaf71ddf054",
   "templates/LongCycleCE.otpu": "2f2938aa0749ff0710d949a7d2d1d68d813d2c305f64cd8b78c6b4639bc98e81",
   "templates/TafelOrigin.opju": "bee4f459c0ca0eb9f6f1d5cc2cfb6da08787fb87aaab44fdd0f28375913a1cca",
+  "templates/ThesisStyle/ThesisStyle.json": "601ba81de1a10ed881ab5a8c1bd3c7b9feffce5bcce4c928cbbfdc8dc25761bc",
   "templates/ThesisTafelStyle.json": "76788d95f84af2580df6061cbd799a5b9ec9f76bb30852a077b7dda8cd9bf00d",
   "validation/batch-expected.json": "f6f31ee726d168f1a20bf2f65aa78a03a9cfc1ad1704dd87d7628370ea8afe09",
   "validation/batch-fixtures/cathodic-only.csv": "5bf425d602657f91384cfcc91a98de23f7d468af4a9c7ea360a5e0baa1b27439",

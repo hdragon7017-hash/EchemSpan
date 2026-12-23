@@ -52,6 +52,11 @@ def check_book(op, path, payload):
     assert len(measured) == len(fitted) == 1
     assert len(measured[0].plot_list()) == 1
     assert len(fitted[0].plot_list()) == 7
+    colors = payload.get('colors') or json.loads((ROOT / 'templates/ThesisStyle/ThesisStyle.json').read_bytes())['colors']
+    expected_colors = [tuple(bytes.fromhex(c[1:])) for c in colors]
+    assert measured[0].plot_list()[0].color == expected_colors[0], measured[0].plot_list()[0].color
+    for i, slot in enumerate([1, 2, 1, 2, 3]):
+        assert fitted[0].plot_list()[i].color == expected_colors[slot], (i, fitted[0].plot_list()[i].color)
     data = op.find_sheet('w', '[Data]Curve')
     observations = op.find_sheet('w', '[Data]FitObservations')
     results = op.find_sheet('w', '[Data]Results')
@@ -85,8 +90,22 @@ def check_book(op, path, payload):
     assert results.to_list(2)[1:4] == ['cm^2', 'V', 'mA/cm^2']
     for page in [measured, fitted]:
         layer = page[0]
+        page.activate()
+        layer.activate()
+        font = op.lt_float('font(Times New Roman)')
+        assert font > 0
+        for axis in ['x', 'y']:
+            for key, expected_value in [('thickness', 3), ('ticklength', 8),
+                                        ('label.pt', 25), ('label.bold', 1),
+                                        ('label.font', font)]:
+                actual_value = op.lt_float(f'layer.{axis}.{key}')
+                assert abs(actual_value - expected_value) < .01, (page.name, axis, key, actual_value)
         for key in ['XB', 'YL']:
             assert layer.label(key).get_float('fsize') == 35
+            assert op.lt_float(key + '.font') == font, (page.name, key, 'font')
+        for index in range(1, 2 if page == measured else 5):
+            layer.lt_exec(f'range verifyPlot = !{index};get verifyPlot -w verifyWidth;')
+            assert abs(op.lt_float('verifyWidth') - 1500) < .1, (page.name, index)
     assert 'Measured' in fitted[0].label('MeasuredKey').text
     assert 'corr' in fitted[0].label('Text').text
     assert 'Sample)' not in measured[0].label('Legend').text
@@ -105,9 +124,11 @@ def check(exe, real):
         outputs = []
         for index, (source, opts) in enumerate([(real, {}), (synthetic, manual)]):
             query = generate(exe, source, opts)
+            if index:
+                query['colors'] = ['#EB8182', '#FEB48A', '#FEB8F9', '#97B4CD']
             target = folder / ('实测' if not index else '合成')
             target = target.with_suffix('.opju')
-            for bad in [dict(query, area=1.5), dict(query, cross=[0., 0., 1.])]:
+            for bad in [dict(query, colors=['invalid']*4), dict(query, area=1.5), dict(query, cross=[0., 0., 1.])]:
                 export(exe, bad, target, False)
                 assert not target.exists() and not target.with_suffix('.png').exists()
             export(exe, query, target)

@@ -82,7 +82,7 @@
     if(!entries.length)throw Error('Select samples / 请选择样品');
     const samples=[],plots=[],ce=route==='long_ce';
     const detailed=route!=='tafel';
-    const prepared=entries.map(e=>{
+    const prepared=entries.map((e,originSampleIndex)=>{
       const {item}=e;
       if(!item?.data||item.error)throw Error('Check sample / 请核对样品');
       const p=item.data.plots[0],s=p.series[0],best=!!e.best;
@@ -91,14 +91,15 @@
         route==='cycle_profiles'?root.Comparison.range(item.data.tables[0].rows.map(r=>[r[0],r[6]]),onset):{};
       const first=e.first??1,cutoff=e.cutoff??range.cutoff;
       if(ce&&(!Number.isSafeInteger(first)||!Number.isSafeInteger(cutoff)||first<1||first>cutoff||cutoff>(item.data.tables[0].rows.at(-1)?.[0]??s.x.at(-1))))throw Error('Invalid CE range / 选段超出正式圈范围');
-      return {...e,plot:p,name:e.name||item.metadata?.sample_name||lastName(item.path),color:e.color||item.styles?.[0]?.colors?.[0]||s.color||'#285f93',
+      const customColor=e.originExplicitColor?e.color:item.styles?.[0]?.colors?.[0];
+      return {...e,originSampleIndex:e.originSampleIndex??originSampleIndex,originExplicitColor:!!customColor,plot:p,name:e.name||item.metadata?.sample_name||lastName(item.path),color:customColor||e.color||s.color||'#285f93',
         first,cutoff,best,reason:e.cutoff!=null?'manual':range.reason,onset:ce||route==='cycle_profiles'?range.onset:onset};
     });
     const order=prepared.slice().sort((a,b)=>(b.onset??Infinity)-(a.onset??Infinity));
-    for(const entry of prepared){
+    for(const [sampleIndex,entry] of prepared.entries()){
       const {item,name,color,first,cutoff,onset,best,reason}=entry;
       const {data}=item,source=item.embedded?lastName(item.path):item.path,options=item.applied||{};
-      const sample={name,source,data,options,metadata:item.metadata||{},color,first,cutoff,onset,best,reason,condition:item.metadata?.test_conditions||'',audit:[]};
+      const sample={name,source,data,options,metadata:item.metadata||{},color,originSampleIndex:entry.originSampleIndex,originExplicitColor:!!entry.originExplicitColor,first,cutoff,onset,best,reason,condition:item.metadata?.test_conditions||'',audit:[]};
       let auditData;
       if(detailed){
         const bytes=await invoke('workspace_analyze',{path:item.path,route,en,options:{...options,_audit:true}});
@@ -112,6 +113,7 @@
       samples.push(sample);
       if(!ce)for(const [i,plot] of data.plots.entries()){
         const configured=root.Advanced.styleScene(scene(plot,route,i),{publication:true,...item.styles?.[i]});
+        configured.originSampleIndex=entry.originSampleIndex;configured.originOverrides=item.styles?.[i]||{};
         configured.series=configured.series.filter(valid);
         if(!configured.series.length)continue;
         if(route==='aurbach'){
@@ -122,11 +124,11 @@
             if(values.every(Number.isFinite))configured.aurbachAnnotations=values;
           }
         }
-        if(classicLayout&&route.startsWith('full_')&&configured.publication){
-          const details=root.Publication.fullDetails(item,route,data.plots[0]);
+        if(route.startsWith('full_')&&configured.publication){
+          const details=root.Publication.fullDetails(item,route,data.plots[0],{origin:true});
           const condition=i===0?details.condition:details.condition.split('\n').filter(x=>x!=='Current (mA)').join('\n');
           configured.fullCell={name,condition,markers:i===0?details.notes:[]};
-          if(i===0){
+          if(classicLayout&&i===0){
             const capacity=configured.series.find(s=>s.axis!==1);
             if(capacity)capacity.label=name;
             if(route==='full_cycling'){
@@ -143,7 +145,7 @@
               }
             }
           }
-          if(i===0&&details.notes.length&&!item.styles?.[0]?.y){
+          if(classicLayout&&i===0&&details.notes.length&&!item.styles?.[0]?.y){
             const [,,lo,hi]=configured.limits;
             configured.limits[3]=hi+.17*(hi-lo);
           }
@@ -158,7 +160,8 @@
         if(!inputs.length)continue;
         const base=root.Comparison.combine(inputs,route,scene,i);
         if(route.startsWith('symmetric_'))base.limits[0]=0;
-        plots.unshift(root.Advanced.styleScene(base,{publication:true,colors:base.series.map(s=>s.color),...i===0?style:{}}));
+        const overlay=root.Advanced.styleScene(base,{publication:true,colors:base.series.map(s=>s.color),...i===0?style:{}});
+        overlay.originOverrides=i===0?style:{};plots.unshift(overlay);
       }
     }
     if(ce){
@@ -171,6 +174,7 @@
         if(full){
           const y=base.limits.slice(2);configured.limits.splice(2,2,Math.min(y[0],configured.limits[2]),Math.max(y[1],configured.limits[3]));
         }
+        configured.originOverrides=styles;
         plots.push({...configured,title:full?'Full range':'Comparison'});
       }
     }

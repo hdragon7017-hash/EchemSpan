@@ -30,7 +30,7 @@
     if(Number.isFinite(row[6])&&Number.isFinite(row[7]))result.push({x:[row[7]],y:[row[6]/1000],color:'#c46646',width:0,marker:'circle',radius:4,label:''});
     return result;
   }
-  function fullDetails(item,route,plot){
+  function fullDetails(item,route,plot,{origin=false}={}){
     const data=item?.data||{},table=data.tables?.[0],rows=Array.isArray(table?.rows)?table.rows:[],headers=table?.headers||[];
     const currentIndex=headers.indexOf('Current (mA)'),values=[];
     if(currentIndex>=0)for(const row of rows){const n=row?.[currentIndex];if(Number.isFinite(n)&&n>0&&!values.includes(n))values.push(n);}
@@ -41,8 +41,15 @@
     if(route==='full_rate'){
       const table=data.tables?.[1],h=table?.headers||[],a=h.indexOf('First cycle'),b=h.indexOf('Last cycle'),c=h.indexOf('Current (mA)');
       if(a>=0&&b>=0&&c>=0)for(const row of table.rows||[]){const first=row[a],last=row[b],current=row[c];if(!Number.isFinite(first)||!Number.isFinite(last)||last<first||!Number.isFinite(current)||current<=0)continue;
-        let peak=-Infinity;for(const s of plot.series||[])if(!s.axis)for(let i=0;i<Math.min(s.x.length,s.y.length);i++)if(Number.isFinite(s.x[i])&&s.x[i]>=first&&s.x[i]<=last&&Number.isFinite(s.y[i]))peak=Math.max(peak,s.y[i]);
-        if(Number.isFinite(peak))notes.push({x:(first+last)/2,y:peak,text:String(Number(current.toPrecision(3))),align:'center'});
+        // A rate stage can include unfinished cycles beyond the last capacity.
+        // Anchor Origin labels over the actual discharges without extending axes.
+        let peak=-Infinity,start=Infinity,end=-Infinity;
+        for(const s of plot.series||[])if(!s.axis)for(let i=0;i<Math.min(s.x.length,s.y.length);i++){
+          const x=s.x[i],y=s.y[i];
+          if(!Number.isFinite(x)||x<first||x>last||!Number.isFinite(y))continue;
+          peak=Math.max(peak,y);start=Math.min(start,x);end=Math.max(end,x);
+        }
+        if(Number.isFinite(peak))notes.push({x:origin?(start+end)/2:(first+last)/2,y:peak,text:String(Number(current.toPrecision(3))),align:'center'});
       }
       if(notes.length)lines.unshift('Current (mA)');else if(values.length)lines.unshift('Current '+values.map(v=>Number(v.toPrecision(3))).join(', ')+' mA');
     }

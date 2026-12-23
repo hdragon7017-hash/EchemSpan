@@ -6,7 +6,7 @@
   <img src="design/download-en.svg" width="396" alt="Download the latest EchemSpan release for Windows x64">
 </a>
 
-**[Download v0.1.3 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.3/EchemSpan-v0.1.3-Windows-x64.zip)**　·　[Release notes & checksum](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
+**[Download v0.1.4 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.4/EchemSpan-v0.1.4-Windows-x64.zip)**　·　[Release notes & checksum](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 </div>
 
-> **v0.1.3** adds [Research privacy](#research-privacy) with startup cleanup enabled by default. [Release notes](releases/v0.1.3.md) · [File protection and verification](validation/VALIDATION.md#离线与数据安全检查) · [Precision results](validation/PRECISION.md).
+> **v0.1.4** unifies Origin styling across eight modules and adds source checks, project integrity verification and safer exports. [Release notes](releases/v0.1.4.md) · [File protection and verification](validation/VALIDATION.md#离线与数据安全检查) · [Precision results](validation/PRECISION.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/en/HomeDark.png">
@@ -36,7 +36,7 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 3. **Check the parameters and curves.** Confirm the electrode area, number of activation cycles, or active material mass against your experiment notes. Click **Apply** after making changes. Select **Classic view** to see the plot and data table side by side with the controls.
 4. **Save or export.** Press **Ctrl + S** to save the current workspace as an `.esproj` project. Reopen it from the home screen. Click **Excel** above the plot to export the current sample, or choose **Projects & batch → Export all to Excel** for the entire workspace.
 
-> **Requirements**　The extracted app takes about 6.74 MiB and requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Analysis and figure export work without Python or Qt. Creating OPJU projects also requires a local installation of Origin and access to Windows PowerShell.
+> **Requirements**　The extracted app takes about 6.91 MiB and requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Analysis and figure export work without Python or Qt. Creating OPJU projects also requires a local installation of Origin and access to Windows PowerShell.
 
 ## Analysis methods
 
@@ -88,9 +88,13 @@ Inspect the fitted lines and their intersection, then export the results to Exce
 
 ## Research privacy
 
-Open **Research privacy** in the home sidebar or the workspace project menu. Starting in v0.1.3, EchemSpan cleans up verified, inactive temporary folders on startup by default. You can also select **Clear temporary files**. Turning off automatic cleanup does not enable automatic saving of measurements or input paths during routine analysis and plotting.
+Open **Research privacy** in the home sidebar or the workspace project menu. EchemSpan cleans up verified, inactive temporary folders on startup by default. You can also select **Clear temporary files**. Turning off automatic cleanup does not enable automatic saving of measurements or input paths during routine analysis and plotting.
 
 Opening projects and exporting PDF or Origin files can require temporary files. Saved `.esproj` projects include original data. Review them before sharing. Cleanup preserves active files, unmarked older folders, saved projects and exports, appearance, language and saved presets. It does not clear records maintained by Windows, WebView2 or Origin.
+
+### Project integrity and safe saving
+
+Starting with v0.1.4, the desktop app checks source contents when saving a project. If a file changed, review it and reimport it. New `.esproj` files include a manifest for checking samples and settings when reopened. Older projects still open. Save them under a new name to add the manifest. Use a new filename for each export.
 
 ## Documentation and validation
 
@@ -108,6 +112,6 @@ Internal business R&D, commercial contract analysis, paid services, commercial i
 
 Citation is welcome and voluntary. Choose **Cite this repository** on GitHub or see [CITATION.cff](CITATION.cff).
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.1.3) [Computer software]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.3).
+> hdragon7017-hash (2026). *EchemSpan* (v0.1.4) [Computer software]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.4).
 
 [Licensing inquiries](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry) are public. Please post only a general request and leave out personal contact information, research data and confidential details.

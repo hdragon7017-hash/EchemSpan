@@ -217,7 +217,8 @@
           if(!state.items.length)throw Error(t('请先导入样品','Import samples first'));
           if(!window.confirm(t('旧版 v1 使用统一的绘图区间，不能完整恢复当前选中项、原始跳过行计数及新版绘图样式。文件含测量数据和路径。如需完整原生设置，请另存 .esproj。继续导出？','Legacy v1 shares one plot range. Selection, skipped-row counts and native styling may not transfer. Measurements and paths are included. Save .esproj for full native settings. Continue?'))){notice('');return;}
           saved=await Advanced.publish(invoke,7,{active:state.active,trend:state.trend?TrendData.persist(state):null,
-            samples:state.items.map(i=>({path:i.embedded?fileName(i.path):i.path,name:fileName(i.path),data:i.data,metadata:i.metadata,options:i.applied||i.options,styles:i.styles,pending:i.pending}))});
+            samples:state.items.map(i=>({sourceCheck:i.data?{path:i.path,revision:i.data.revision}:undefined,
+              path:i.embedded?fileName(i.path):i.path,name:fileName(i.path),data:i.data,metadata:i.metadata,options:i.applied||i.options,styles:i.styles,pending:i.pending}))});
         }else if(key==='save'){
           const doc=Advanced.project(route,state);
           if(state.snapshot&&!window.confirm(t('是否附带完整旧项目？包含原路径、实验信息及后续移除的样品。取消则仅保存当前工作区。','Include the original project with paths, metadata and removed samples? Cancel to save only the current workspace.')))delete doc.snapshot;
@@ -230,7 +231,7 @@
           saved=await Advanced.publish(invoke,2,{samples,en,route});
         }else if(key==='tafelOrigin'&&tafel){
           notice(t('正在生成实测与拟合双图…','Exporting measured and fitted Tafel graphs…'));
-          saved=await Advanced.publish(invoke,5,Advanced.tafelOrigin(item));
+          saved=await Advanced.publish(invoke,5,Advanced.tafelOrigin(item,state.active));
         }else if(key==='book'){
           notice(t('正在核对全部图页与仪器记录…','Checking graphs and instrument records…'));
           let selected=item;
@@ -239,11 +240,18 @@
             if(choice===null){notice('');return;}
             selected=Representative.select(item,choice);
           }
-          const book=await NativeBooks.build({entries:[{item:selected}],route,en,invoke,scene,classicLayout:layout.classic});
+          const book=await NativeBooks.build({entries:[{item:selected,originSampleIndex:state.active}],route,en,invoke,scene,classicLayout:layout.classic});
           saved=await Advanced.publish(invoke,6,book);
         }else if(key==='origin'){
           notice(t('正在导出 Origin 工程和 PNG…','Exporting Origin project and PNG…'));
-          saved=await Advanced.publish(invoke,3,{...configured(),ce:route==='aurbach'?item.data.metrics[0][1]:undefined});
+          const view=configured();
+          if(route==='aurbach')view.ce=item.data.metrics[0][1];
+          if(route.startsWith('full_')){
+            const details=Publication.fullDetails(item,route,item.data.plots[0],{origin:true});
+            const condition=tab===0?details.condition:details.condition.split('\n').filter(x=>x!=='Current (mA)').join('\n');
+            view.fullCell={name:item.metadata?.sample_name||fileName(item.path),condition,markers:tab===0?details.notes:[]};
+          }
+          saved=await Advanced.publish(invoke,3,view,{sampleIndex:state.active,style:item.styles?.[tab]||{}});
         }else if(key==='vectorpdf'){
           if(!item.data.plots[tab])throw Error(t('请先选择曲线图','Select a plot first'));
           saved=await invoke('workspace_save',await exportVectorPdf(configured(),invoke));

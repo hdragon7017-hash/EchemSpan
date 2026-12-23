@@ -35,35 +35,29 @@ function SetAxes($layer,$values) {
     Exec $layer "layer.x.from=$($a[0]);layer.x.to=$($a[1]);layer.x.inc=$($a[2]);layer.y.from=$($a[3]);layer.y.to=$($a[4]);layer.y.inc=$($a[5]);"
 }
 function Style($layer,$s,$isMeasured) {
-    $layout=$s.layout; $frame=$layout.plot_frame_percent_of_page
-    $g=if ($isMeasured) {0} else {[double]$layout.fit_tick_gutter_percent_of_page}
-    $left=N ([double]$frame.left+$g);$width=N ([double]$frame.width-$g)
-    $top=N $frame.top;$height=N $frame.height
-    $thick=N $s.axis.frame_width_pt;$minor=N $s.axis.minor_ticks_per_major_interval
-    $ticklen=N $s.axis.tick_length_pt;$size=N $s.text.tick_label.size_pt
-    $bold=[int][bool]$s.text.tick_label.bold
-    $cmd="layer.unit=1;layer.left=$left;layer.top=$top;layer.width=$width;layer.height=$height;"
-    foreach ($axis in 'x','y','x2','y2') {$cmd+="layer.$axis.thickness=$thick;layer.$axis.minorTicks=$minor;layer.$axis.label.font=font(Times New Roman);"}
-    foreach ($axis in 'x','y') {$cmd+="layer.$axis.ticklength=$ticklen;layer.$axis.tickthickness=$thick;layer.$axis.mtickthickness=$thick;layer.$axis.label.pt=$size;layer.$axis.label.bold=$bold;"}
-    $cmd+='layer.x2.showopposite=1;layer.y2.showopposite=1;XB.font=font(Times New Roman);YL.font=font(Times New Roman);'
-    Exec $layer $cmd
-    foreach ($name in 'XB','YL') {
-        $label=Obj $layer $name
-        [void]$label.SetNumProp('fsize',[double]$s.text.axis_title.size_pt)
-        $t=[string]$label.Text
-        if ($t.StartsWith('\b(') -and $t.EndsWith(')')) {$t=$t.Substring(3,$t.Length-4)}
-        if ($s.text.axis_title.bold) {$t='\b('+$t+')'}
-        $label.Text=$t
+    $g=if ($isMeasured) {0} else {[double]$s.layout.fit_tick_gutter_percent_of_page}
+    Set-ESFrame $layer $esStyle.layouts.standard $false $g
+    if ($isMeasured) {
+        Set-ESColor $layer 1 0
+        # The stock measured plot stores independent symbol and line colors.
+        $color=[int]$layer.GetNumProp('plot1.color')
+        Exec $layer "range esMeasured = !1; set esMeasured -c $color; set esMeasured -cl $color;"
+    }
+    else {
+        # Fit branches and their extrapolations share a color. Keep the
+        # intersection, sampled observations and leader visually distinct.
+        foreach ($i in 1,2,3,4) {Set-ESColor $layer $i (1+(($i-1)%2))}
+        Set-ESColor $layer 5 3
     }
     $w=if ($isMeasured) {$s.line_width_pt.measured_curve} else {$s.line_width_pt.fit_and_extrapolation}
     $n=if ($isMeasured) {1} else {4}
     for ($i=1;$i -le $n;$i++) {Exec $layer "range styledPlot = !$i; set styledPlot -w $([int][math]::Round([double]$w*500));"}
-    $offset=if ($isMeasured) {[double]$layout.origin_y_title_offset_percent_of_reference_plot_width} else {([double]$frame.width*[double]$layout.origin_y_title_offset_percent_of_reference_plot_width+100*$g)/([double]$frame.width-$g)}
-    Exec $layer "page.ytitle=$(N $offset);"
+
 }
 $o=$null
 try {
     $r=[Console]::In.ReadToEnd() | ConvertFrom-Json
+    if ($r.colors) {$esStyle.colors=$r.colors}
     $target=[IO.Path]::GetFullPath([string]$r.target);$dir=[IO.Path]::GetDirectoryName($target)
     $png=[IO.Path]::Combine($dir,'Graph.png')
     if ([IO.Path]::GetFileName($target) -ne 'Graph.opju' -or $dir.Contains('"') -or (Test-Path -LiteralPath $target) -or (Test-Path -LiteralPath $png)) {throw 'Invalid or occupied staging path'}
@@ -106,6 +100,7 @@ try {
         $name=@('Cathodic','Anodic')[$i];$b=$r.branches[$i];$label=Obj $f $name
         Exec $f "$name.font=font(Times New Roman);$name.fsize=$(N $note.size_pt);"
         $t=[string]$label.Text;if ($t.StartsWith('\b(') -and $t.EndsWith(')')) {$t=$t.Substring(3,$t.Length-4)};if ($bold) {$t='\b('+$t+')'};$label.Text=$t
+        [void]$label.SetNumProp('color',$f.GetNumProp("plot$($i+1).color"))
         $half=$label.GetNumProp('dx')/2+0.025*$width
         [void]$label.SetNumProp('attach',2);[void]$label.SetNumProp('x',[math]::Min([math]::Max(([double]$b.lo+[double]$b.hi)/2,$xl+$half),$xh-$half));[void]$label.SetNumProp('y',[math]::Min([double]$b.upper+0.065*$height,$yh-0.035*$height))
     }
@@ -130,9 +125,11 @@ try {
     [void]$f.Execute('label -r Legend;');Exec $f 'label -n MeasuredKey Measured;'
     $key=Obj $f 'MeasuredKey';$t=' Measured';if ($bold) {$t='\b('+$t+')'};$key.Text='\l(6)'+$t
     Exec $f "MeasuredKey.font=font(Times New Roman);MeasuredKey.fsize=$(N $note.size_pt);MeasuredKey.background=0;"
-    [void]$key.SetNumProp('attach',2);[void]$key.SetNumProp('x',($xl+$xh)/2);[void]$key.SetNumProp('y',$yh-0.065*$height)
+    [void]$key.SetNumProp('attach',2);[void]$key.SetNumProp('x',($xl+$xh)/2);[void]$key.SetNumProp('y',$yh+0.06*$height)
     Exec $o 'win -a TafelMeasured;';SetAxes $m $r.measured
+    Set-ESAxes $m $esStyle.layouts.standard 0 $false
     Exec $o 'win -a TafelFit;';SetAxes $f $r.fit
+    Set-ESAxes $f $esStyle.layouts.standard 0 $false 0.034
     if ($f.DataPlots.Count -ne 7 -or -not $o.Save($target)) {throw 'Origin save failed'}
     if (-not $o.Load($target,$true)) {throw 'Origin reopen failed'}
     $m=$o.FindGraphLayer('[TafelMeasured]1');$f=$o.FindGraphLayer('[TafelFit]1');$w=$o.FindWorksheet('[Data]Curve');$res=$o.FindWorksheet('[Data]Results');$ow=$o.FindWorksheet('[Data]FitObservations')

@@ -25,7 +25,8 @@ try {
     foreach ($request in $inputRequest.plots) {
     $scene = $request.scene
     $dir=[string]$request.dir
-    $bookName="ESData$graphIndex"; $graphName="ESGraph$graphIndex"
+    if ($inputRequest.quick) {$bookName='ESData';$graphName='EchemSpan'}
+    else {$bookName="ESData$graphIndex"; $graphName="ESGraph$graphIndex"}
     $limit = @($scene.limits)
     $dual = $null -ne $scene.rightLimits
     if ($limit.Count -ne 4 -or $limit[0] -ge $limit[1] -or $limit[2] -ge $limit[3]) {throw 'Invalid bounds'}
@@ -45,22 +46,16 @@ try {
     if (-not $pageName) {$pageName="EchemSpan plot $($graphIndex+1)"}
     $w.Parent.LongName=$pageName+' - data'
     $first.Parent.LongName=$pageName
-    if ($request.symmetricLayout -and $scene.publication) {
-        # Origin can lock the original page aspect and otherwise undo the width
-        # when applying the height. Only change this graph in our own project.
-        if ($first.Execute('page.kar=0;page.width=8976;page.height=4724;page.kar=1;layer.unit=1;layer.left=12.82;layer.top=12.09;layer.width=78.95;layer.height=74.81;') -ne 1) {throw 'Symmetric layout failed'}
-    }
     $full=$request.fullCell
-    if ($full -and $full.rate -and -not $full.profile) {
-        if ($first.Execute('page.kar=0;page.width=6432;page.height=4923;page.kar=1;layer.unit=1;layer.left=17.86;layer.top=11.58;layer.width=68.24;layer.height=71.77;') -ne 1) {throw 'Rate layout failed'}
-    }
+    $layout=if ($request.wide) {$esStyle.layouts.wide} else {$esStyle.layouts.standard}
+    Set-ESFrame $first $layout $dual
     if ($request.template) {
         $shapes=Labels $first
         $notes=$request.aurbachAnnotations
         if ($null -ne $notes -and $notes.Count -ne 3) {throw 'Invalid Aurbach annotations'}
         foreach ($key in 'Text','Text1','AurbachCEValue','AurbachCurrent','AurbachReservoir','AurbachCycling') {
             if (-not $shapes[$key]) {continue}
-            if ($scene.serif) { [void]$first.Execute("$key.font=font(Times New Roman);") }
+            if ($esStyle.font) { [void]$first.Execute("$key.font=font(Times New Roman);") }
             if ($full -and $key -in @('Text','Text1')) {
                 # Never render the sample text stored in a template.
                 $shapes[$key].Text=''
@@ -127,15 +122,19 @@ try {
         [void]$l.SetNumProp("plot$idx.color",$orgb)
         if ($l.GetNumProp("plot$idx.color") -ne $orgb) {throw 'Color setting failed'}
         if ($mode -ne 200) {
-            $fill=if ($s.marker -eq 'hollow') {0} else {8}
+            # Origin's 3D sphere ignores hollow fills. Use a true open circle
+            # for efficiency, and a cross for the Tafel intersection.
+            $kind=if ($s.marker -eq 'hollow') {2} elseif ($s.marker -eq 'x') {7} else {$esStyle.marker.kind}
+            $fill=if ($s.marker -eq 'hollow') {1} elseif ($s.marker -eq 'x') {0} else {$esStyle.marker.interior}
             $r=if ($null -eq $s.radius) {3} else {[double]$s.radius}
-            [void]$l.SetNumProp("plot$idx.symbol.kind",20)
+            [void]$l.SetNumProp("plot$idx.symbol.kind",$kind)
             [void]$l.SetNumProp("plot$idx.symbol.interior",$fill)
             [void]$l.SetNumProp("plot$idx.symbol.size",2*$r)
         }
         if ($mode -ne 201) {
             $width=if ($null -eq $s.width) {500} else {[int][math]::Round([double]$s.width*500)}
-            [void]$l.Execute("range esCurve = !$idx; set esCurve -w $width;")
+            $dash=if ($s.dash.Count -gt 0) {1} else {0}
+            [void]$l.Execute("range esCurve = !$idx; set esCurve -w $width; set esCurve -d $dash;")
         }
         if ($s.label) {
             # Keep the full caption in the worksheet. Break long file names into
@@ -144,7 +143,7 @@ try {
             if ($caption.Length -gt 34) {
                 $caption=($caption -split '(?s)(?<=\G.{32})(?!$)') -join "`r`n"
             }
-            $legends[$side]+="\l($idx) $caption"
+            $legends[$side]+="\l($idx) \b($caption)"
         }
     }
     $a=@($limit | ForEach-Object {Numeric $_})
@@ -158,15 +157,11 @@ try {
             $dy=if ($side) {Numeric $request.dr} else {Numeric $request.dy}
             $cmd+="layer.x.inc=$(Numeric $request.dx);layer.y.inc=$dy;"
         }
-        if ($scene.publication) {
-            foreach ($k in 'x','y','x2','y2') {$cmd+="layer.$k.thickness=3;"}
-            $cmd+='layer.x2.showopposite=1;layer.y2.showopposite=1;'
-        }
         $grid=[int]($scene.grid -and -not $side)
         $axes=if ($side) {'y2'} else {'x','y'}
         foreach ($k in $axes) {
             $cmd+="layer.$k.majorGrid.show=$grid;layer.$k.grid.show=$grid;layer.$k.label.fsize=$size;"
-            if ($scene.serif) {$cmd+="layer.$k.label.font=font(Times New Roman);"}
+            if ($esStyle.font) {$cmd+="layer.$k.label.font=font(Times New Roman);"}
         }
         if ($l.Execute($cmd) -ne 1) {throw 'Axis setting failed'}
         $titles=if ($side) {@{YR=$scene.rightLabel}} else {@{XB=$scene.xlabel;YL=$scene.ylabel}}
@@ -175,8 +170,9 @@ try {
             if (-not $shapes[$k]) {throw 'Missing axis title'}
             $shapes[$k].Text=[string]$titles[$k]
             [void]$shapes[$k].SetNumProp('fsize',$titleSize)
-            if ($scene.serif) {[void]$l.Execute("$k.font=font(Times New Roman);")}
+            if ($esStyle.font) {[void]$l.Execute("$k.font=font(Times New Roman);")}
         }
+        Set-ESAxes $l $layout $side $dual
         # The full-cell template labels efficiency on the right axis. A second
         # auto-generated key at the bottom would cover the loading conditions.
         if ($side -and $full -and $full.details -and -not $full.profile) {
@@ -190,18 +186,22 @@ try {
         if ($shapes.Legend) {
             $shapes.Legend.Text=if ($scene.hideLegend) {''} else {$legends[$side] -join "`r`n"}
             if (-not $scene.hideLegend -and $legends[$side].Count) {
-                if ($scene.serif) {[void]$l.Execute('Legend.font=font(Times New Roman);')}
+                $legendSize=[math]::Min($esStyle.legend_pt,[math]::Max(12,[math]::Floor(110/$legends[$side].Count)))
+                [void]$l.Execute("Legend.font=font(Times New Roman);Legend.fsize=$legendSize;Legend.background=0;")
                 if ($dual) {
                     $margin=if ($side) {'0.035'} else {'0.12'}
-                    [void]$l.Execute("Legend.fsize=12;Legend.x=layer.x.from+0.085*(layer.x.to-layer.x.from)+Legend.dx/2;Legend.y=layer.y.from+$margin*(layer.y.to-layer.y.from)+Legend.dy/2;")
+                    [void]$l.Execute("Legend.x=layer.x.from+0.085*(layer.x.to-layer.x.from)+Legend.dx/2;Legend.y=layer.y.from+$margin*(layer.y.to-layer.y.from)+Legend.dy/2;")
+                } elseif ($request.tafel) {
+                    # The arms of the Tafel curve occupy both upper corners.
+                    [void]$l.Execute('Legend.x=(layer.x.from+layer.x.to)/2;Legend.y=layer.y.to-0.025*(layer.y.to-layer.y.from)-Legend.dy/2;')
                 } else {
-                    [void]$l.Execute('Legend.x=min(Legend.x,layer.x.to-0.025*(layer.x.to-layer.x.from)-Legend.dx/2);')
+                    [void]$l.Execute('Legend.x=layer.x.from+0.035*(layer.x.to-layer.x.from)+Legend.dx/2;Legend.y=layer.y.to-0.025*(layer.y.to-layer.y.from)-Legend.dy/2;')
                 }
             }
         }
     }
         if ($null -ne $request.aurbachAnnotations -and $request.template) {
-            [void]$first.Execute('AurbachCurrent.x=layer.x.from+0.285*(layer.x.to-layer.x.from);AurbachCycling.x=layer.x.from+0.71*(layer.x.to-layer.x.from);AurbachCycling.y=layer.y.from+0.37*(layer.y.to-layer.y.from);')
+            [void]$first.Execute('AurbachCurrent.x=layer.x.from+0.285*(layer.x.to-layer.x.from);AurbachCurrent.y=layer.y.from+0.56*(layer.y.to-layer.y.from);AurbachCycling.x=layer.x.from+0.68*(layer.x.to-layer.x.from);AurbachCycling.y=layer.y.from+0.55*(layer.y.to-layer.y.from);')
         }
         if ($full) {
             $shapes=Labels $first
@@ -217,9 +217,9 @@ try {
             }
             if ($shapes.Legend -and -not $scene.hideLegend) {
                 if ($full.profile) {
-                    [void]$first.Execute('Legend.fsize=16;Legend.x=layer.x.from+0.04*(layer.x.to-layer.x.from)+Legend.dx/2;Legend.y=layer.y.to-0.045*(layer.y.to-layer.y.from)-Legend.dy/2;')
+                    [void]$first.Execute('Legend.x=layer.x.from+0.04*(layer.x.to-layer.x.from)+Legend.dx/2;Legend.y=layer.y.to-0.045*(layer.y.to-layer.y.from)-Legend.dy/2;')
                 } else {
-                    [void]$first.Execute('Legend.fsize=14;Legend.x=layer.x.from+0.04*(layer.x.to-layer.x.from)+Legend.dx/2;Legend.y=layer.y.from+0.23*(layer.y.to-layer.y.from)+Legend.dy/2;')
+                    [void]$first.Execute('Legend.x=layer.x.from+0.04*(layer.x.to-layer.x.from)+Legend.dx/2;Legend.y=layer.y.from+0.23*(layer.y.to-layer.y.from)+Legend.dy/2;')
                 }
             }
             if ($full.rate -and -not $full.profile -and $details) {
@@ -230,7 +230,7 @@ try {
                     $key="ESRate$markerIndex"
                     if ($first.Execute("label -n $key Current;") -ne 1) {throw 'Cannot create rate marker'}
                     $marker=(Labels $first)[$key]
-                    if ($scene.serif) { [void]$first.Execute("$key.font=font(Times New Roman);") }
+                    if ($esStyle.font) { [void]$first.Execute("$key.font=font(Times New Roman);") }
                     if (-not $marker) {throw 'Rate marker missing'}
                     $marker.Text=([double]$m.current).ToString('G3',$culture)
                     $mx=Numeric $m.x
@@ -317,19 +317,21 @@ try {
     if (-not $o.Load($target,$true)) {throw 'Origin reopen failed'}
     for ($i=0;$i -lt $inputRequest.plots.Count;$i++) {
         $scene=$inputRequest.plots[$i].scene; $counts=$allCounts[$i]
-        $w=$o.FindWorksheet("[ESData$i]1")
+        if (-not $inputRequest.quick) {$bookName="ESData$i";$graphName="ESGraph$i"}
+        $w=$o.FindWorksheet("[$bookName]1")
         if ($inputRequest.plots[$i].symmetricLayout -and $scene.publication) {
-            $page=$o.FindGraphLayer("[ESGraph$i]1").Parent
+            $page=$o.FindGraphLayer("[$graphName]1").Parent
             if ($page.Height -le 0 -or [Math]::Abs($page.Width/$page.Height - 8976/4724) -gt 0.01) {throw 'Saved symmetric page ratio mismatch'}
         }
         if (-not $w -or $w.Cols -lt 2*$scene.series.Count) {throw 'Incomplete worksheet'}
         for ($side=0;$side -lt $(if ($null -ne $scene.rightLimits) {2} else {1});$side++) {
-            $l=$o.FindGraphLayer("[ESGraph$i]$($side+1)")
+            $l=$o.FindGraphLayer("[$graphName]$($side+1)")
             if (-not $l -or $l.DataPlots.Count -ne $counts[$side]) {throw 'Saved graph verification failed'}
         }
     }
     for ($i=0;$i -lt $tableIndex;$i++) {if (-not $o.FindWorksheet("[$($auditBooks[$i])]$($auditNames[$i])")) {throw 'Missing saved audit'}}
-    if (-not $o.Execute("win -a ESGraph0; expgraph -sw type:=png filename:=`"Graph.png`" path:=`"$root`" overwrite:=skip tr1.Unit:=2 tr1.Width:=2400;")) {throw 'Origin preview failed'}
+    if (-not $inputRequest.quick) {$graphName='ESGraph0'}
+    if (-not $o.Execute("win -a $graphName; expgraph -sw type:=png filename:=`"Graph.png`" path:=`"$root`" overwrite:=skip tr1.Unit:=2 tr1.Width:=2400;")) {throw 'Origin preview failed'}
     try { [void]$o.Execute("expgraph -sw type:=svg filename:=`"Graph.svg`" path:=`"$root`" overwrite:=skip tr1.Unit:=2 tr1.Width:=2400;") } catch { }
     if (-not [IO.File]::Exists($target) -or -not [IO.File]::Exists($preview)) {throw 'Output pair incomplete'}
 } catch {

@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 mod offline;
 mod privacy;
+mod source;
+mod safe_output;
 mod analysis;
 mod legacy;
 mod legacy_save;
@@ -63,8 +65,11 @@ fn parse(p: &Path) -> Result<Trace, String> {
     }
     Ok(t)
 }
-fn csv(t: &Trace, cycles: bool, path: &Path) -> std::io::Result<()> {
-    let mut w = BufWriter::new(File::create_new(path)?);
+fn csv(t: &Trace, cycles: bool, path: &Path) -> Result<(), String> {
+    desktop::create_output(path, |file| write_csv(t, cycles, file).map_err(|e| e.to_string()))
+}
+fn write_csv(t: &Trace, cycles: bool, file: &mut File) -> std::io::Result<()> {
+    let mut w = BufWriter::new(file);
     if cycles {
         writeln!(
             w,
@@ -222,13 +227,7 @@ async fn export_csv(app: tauri::AppHandle, cycles: bool) -> Result<String, Strin
             .set_file_name(name)
             .save_file()
             .ok_or("cancel")?;
-        csv(&t, cycles, &dest).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::AlreadyExists {
-                "目标已存在，请使用新的文件名".to_string()
-            } else {
-                e.to_string()
-            }
-        })?;
+        csv(&t, cycles, &dest)?;
         Ok(dest.display().to_string())
     })
     .await
@@ -351,8 +350,8 @@ fn main() {
         let result = (|| -> Result<(), String> {
             let t = parse(Path::new(&args[1]))?;
             let ms = started.elapsed().as_secs_f64() * 1000.;
-            csv(&t, false, &output.with_extension("points.csv")).map_err(|e| e.to_string())?;
-            csv(&t, true, &output.with_extension("cycles.csv")).map_err(|e| e.to_string())?;
+            csv(&t, false, &output.with_extension("points.csv"))?;
+            csv(&t, true, &output.with_extension("cycles.csv"))?;
             let mut f = File::create_new(&output).map_err(|e| e.to_string())?;
             write!(f, "{}", serde_json::json!({"ms":ms,"skipped":t.skipped}))
                 .map_err(|e| e.to_string())

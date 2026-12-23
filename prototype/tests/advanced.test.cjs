@@ -75,3 +75,15 @@ test('publication presets preserve coordinates, discontinuities, axes and explic
   }
   assert.throws(()=>styleScene(scene,{publication:1}));
 });
+
+test('a changed extracted input is rejected before replacing the workspace', async()=>{
+  const encode=v=>new TextEncoder().encode(JSON.stringify(v)).buffer;
+  const sample={path:'synthetic.csv',options:{},styles:{},revision:'sha256:'+'a'.repeat(64)};
+  for(const pending of [undefined,{status:'待计算',error:'',hasData:true}]){
+    const doc={route:'tafel',active:0,samples:[{...sample,pending}]};
+    const sessions=new Map();
+    const invoke=async cmd=>encode(cmd==='workspace_project'?doc:{plots:[],revision:'sha256:'+'b'.repeat(64)});
+    await assert.rejects(load(invoke,true,sessions,{tafel:true},p=>p),/Project input changed/);
+    assert.equal(sessions.size,0);
+  }
+});

@@ -287,16 +287,14 @@ async fn workspace_analyze(
     }
     tauri::async_runtime::spawn_blocking(move || {
         let source = std::path::Path::new(&path);
-        let before = crate::project::revision(source)?;
         let mut options = options;
         if matches!(route.as_str(), "tafel" | "tafel_preview") && options.is_object() {
             options["_counts"] = true.into();
         }
-        let mut data = crate::workspaces::analyze(&route, source, &options, en)?;
-        if before != crate::project::revision(source)? {
-            return Err("Input changed during analysis / 分析时源文件发生变化".into());
-        }
-        data["revision"] = before.into();
+        let (mut data, revision) = crate::source::analyze(source, || {
+            crate::workspaces::analyze(&route, source, &options, en)
+        })?;
+        data["revision"] = revision.into();
         Ok(Response::new(
             serde_json::to_vec(&data).map_err(|e| e.to_string())?,
         ))
@@ -474,50 +472,7 @@ pub(crate) fn create_output(
     path: &std::path::Path,
     write: impl FnOnce(&mut std::fs::File) -> Result<(), String>,
 ) -> Result<(), String> {
-    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
-    // Request DELETE on our new file, so cleanup can target this handle only.
-    // A directory may allow creation but not deletion. In that case, do not
-    // attempt pathname cleanup after failure.
-    let open = |access| {
-        std::fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .access_mode(access)
-            .share_mode(1) // FILE_SHARE_READ, never allow replacement during writes
-            .open(path)
-    };
-    const WRITE: u32 = 0x4000_0000;
-    const DELETE: u32 = 0x0001_0000;
-    let mut file = open(WRITE | DELETE)
-        .or_else(|e| {
-            if e.kind() == std::io::ErrorKind::PermissionDenied {
-                open(WRITE)
-            } else {
-                Err(e)
-            }
-        })
-        .map_err(|e| format!("Choose a new filename / 请使用新文件名：{e}"))?;
-    let result = write(&mut file).and_then(|_| file.sync_all().map_err(|e| e.to_string()));
-    if result.is_err() {
-        #[link(name = "kernel32")]
-        extern "system" {
-            fn SetFileInformationByHandle(
-                handle: *mut std::ffi::c_void,
-                class: i32,
-                info: *const i32,
-                size: u32,
-            ) -> i32;
-        }
-        // FileDispositionInfo (4), FILE_DISPOSITION_INFO { DeleteFile: TRUE }.
-        // The handle is valid until drop and the BOOL remains alive for the call.
-        if unsafe { SetFileInformationByHandle(file.as_raw_handle(), 4, &1, 4) } == 0 {
-            return Err(
-                "Export failed. Check for incomplete output / 导出失败，请检查未完成的输出文件"
-                    .into(),
-            );
-        }
-    }
-    result
+    crate::safe_output::create(path, write)
 }
 
 #[tauri::command]
@@ -590,7 +545,9 @@ async fn workspace_project(
                 {
                     return Err("Inconsistent pending sample / 待处理样品的记录与数据不符".into());
                 }
-                sample["revision"] = crate::project::revision(source)?.into();
+                if sample["revision"].is_null() {
+                    sample["revision"] = crate::project::revision(source)?.into();
+                }
             }
         }
         let mut paths: Vec<_> = v["samples"]
@@ -664,8 +621,24 @@ async fn workspace_publish(
             record_export(&window, &path.with_extension("png"));
             return Ok(true);
         }
-        let data = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
+        let data: serde_json::Value = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
         if *tag == 7 {
+            // Legacy exports serialize measurements from memory. Check their
+            // actual source paths, never the display paths in the legacy file.
+            let allowed = window.state::<Desktop>().allowed.lock().map_err(|e| e.to_string())?.clone();
+            for sample in data["samples"].as_array().ok_or("Missing samples")? {
+                if sample["data"].is_null() {
+                    continue;
+                }
+                let check = &sample["sourceCheck"];
+                let path = check["path"].as_str().ok_or("Missing source")?;
+                if !allowed.iter().any(|p| p == path) {
+                    return Err("Select the source first".into());
+                }
+                if check["revision"] != crate::source::revision(std::path::Path::new(path))? {
+                    return Err("Source changed. Reimport before saving / 源文件已变化，请重新导入".into());
+                }
+            }
             let bytes = crate::legacy_save::encode(&data)?;
             create_output(&path, |file| {
                 file.write_all(&bytes).map_err(|e| e.to_string())
@@ -721,7 +694,7 @@ mod output_safety_tests {
             .map_err(|e| e.to_string()))
         .is_err());
         assert_eq!(fs::read(&source).unwrap(), b"synthetic source");
-        let output = root.join("new.xlsx");
+        let output = root.join("new.csv");
         assert!(create_output(&output, |f| {
             f.write_all(b"partial").unwrap();
             Err("synthetic write error".into())
@@ -729,12 +702,12 @@ mod output_safety_tests {
         .is_err());
         assert!(!output.exists());
         create_output(&output, |f| {
-            f.write_all(b"complete").map_err(|e| e.to_string())
+            f.write_all(b"Time,Value\n1,2\n").map_err(|e| e.to_string())
         })
         .unwrap();
-        assert_eq!(fs::read(&output).unwrap(), b"complete");
+        assert_eq!(fs::read(&output).unwrap(), b"Time,Value\n1,2\n");
         assert!(create_output(&output, |_| Ok(())).is_err());
-        assert_eq!(fs::read(&output).unwrap(), b"complete");
+        assert_eq!(fs::read(&output).unwrap(), b"Time,Value\n1,2\n");
         fs::remove_dir_all(root).unwrap();
     }
 }

@@ -5,6 +5,7 @@ Run serially: python validation/check_origin_workflow.py EXE AURBACH HALF
 The executable must include the current native --analyze and --publication-origin.
 """
 import argparse
+import shutil
 import json
 import math
 from pathlib import Path
@@ -76,17 +77,18 @@ def check_numeric_cells(sheet, table):
     return count
 
 
-def verify(exe, files, selected, build_only=False, classic_layout=False):
+def verify(exe, files, selected, build_only=False, classic_layout=False, review=None):
     if not build_only:
         import originpro as op
         from origin_output import origin_session
+        from check_origin_style import assert_style
     with TemporaryDirectory(dir=ROOT / 'build', prefix='check-origin-workflow-') as td:
         temp = Path(td)
         for route in selected:
             payload_path = temp / 'payload.json'
             generated = subprocess.run(['node', str(ROOT / 'validation/native_book_payload.cjs'),
                                         str(exe), route, str(files[route]), str(payload_path),
-                                        'classic' if classic_layout else 'standard'],
+                                        'classic' if classic_layout else 'standard', 'synthetic' if review else ''],
                                        capture_output=True, timeout=300)
             assert generated.returncode == 0, generated.stderr.decode('utf-8', errors='replace')
             payload = json.loads(payload_path.read_text(encoding='utf-8'))
@@ -114,6 +116,10 @@ def verify(exe, files, selected, build_only=False, classic_layout=False):
                     assert abs(image.width / image.height - 8976 / 4724) < 0.01, (route, image.size)
                 if classic_layout and route == 'full_rate':
                     assert abs(image.width / image.height - 6432 / 4923) < 0.01, (route, image.size)
+            if review:
+                review.mkdir(parents=True, exist_ok=True)
+                for suffix in ('.opju', '.png'):
+                    shutil.copyfile(target.with_suffix(suffix), review / (route + suffix))
             with origin_session(op, RuntimeError):
                 assert op.open(str(target), readonly=True)
                 for i, plot in enumerate(payload['plots']):
@@ -124,6 +130,7 @@ def verify(exe, files, selected, build_only=False, classic_layout=False):
                     assert sheet
                     assert graph.lname and not graph.lname.startswith('ESGraph'), (route, i, graph.lname)
                     assert sheet.get_book().lname == graph.lname + ' - data', (route, i, sheet.get_book().lname)
+                    assert_style(op, graph, plot, route)
                     if classic_layout and route.startswith('full_'):
                         details = plot['fullCell']
                         assert '1.31' in details['condition']

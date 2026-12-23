@@ -187,6 +187,76 @@ fn full_annotations(value: Option<&Value>) -> Result<Value, String> {
     Ok(json!({"name":name,"condition":condition,"markers":markers}))
 }
 
+pub(crate) fn prepare_plot(scene: &mut Value, dir: &Path, i: usize) -> Result<Value, String> {
+    // Preserve only the bounded publication-specific layout metadata.
+    // The generic scene preparer intentionally strips unknown properties.
+    let route = scene["route"].as_str().unwrap_or("");
+    let symmetric = matches!(route, "symmetric_cycle" | "symmetric_rate");
+    let plot_index = scene["plotIndex"].as_u64().unwrap_or(0);
+    let page_name = match route {
+        "aurbach" => "Aurbach CE",
+        "long_ce" if scene["title"] == "Full range" => "Long-cycle CE - all cycles",
+        "long_ce" => "Long-cycle CE - comparison",
+        "cycle_profiles" if plot_index == 0 => "Voltage-capacity profiles",
+        "cycle_profiles" => "Half-cell overpotential",
+        "symmetric_cycle" | "symmetric_rate" if plot_index == 0 => "Symmetric cell voltage",
+        "symmetric_cycle" | "symmetric_rate" => "Symmetric cell polarization",
+        "full_cycling" if plot_index == 0 => "Full cell cycling",
+        "full_cycling" => "Full cell voltage profiles",
+        "full_rate" if plot_index == 0 => "Full cell rate performance",
+        "full_rate" => "Full cell voltage profiles",
+        _ => "EchemSpan plot",
+    };
+    let page_name = format!("{} {}", page_name, i + 1);
+    let annotations = match scene.get("aurbachAnnotations") {
+        None | Some(Value::Null) => None,
+        Some(v) => {
+            let values = v
+                .as_array()
+                .filter(|v| v.len() == 3)
+                .ok_or("Invalid Aurbach annotations")?;
+            if scene["route"] != "aurbach"
+                || values
+                    .iter()
+                    .any(|v| !v.as_f64().is_some_and(f64::is_finite))
+            {
+                return Err("Invalid Aurbach annotations".into());
+            }
+            Some(v.clone())
+        }
+    };
+    let full = matches!(route, "full_cycling" | "full_rate") && plot_index <= 1;
+    let rate = route == "full_rate";
+    let annotations_full = if full {
+        full_annotations(scene.get("fullCell").filter(|v| !v.is_null()))?
+    } else {
+        Value::Null
+    };
+    let tafel = route == "tafel";
+    let wide = symmetric || route == "long_ce" || (route == "full_cycling" && plot_index == 0);
+    let mut request = crate::origin::prepare(scene, dir)?;
+    if full {
+        let template: &[u8] = if plot_index == 0 {
+            include_bytes!("../../templates/LongCycleCE.otpu")
+        } else {
+            include_bytes!("../../templates/CycleProfiles.otpu")
+        };
+        fs::write(dir.join("Graph.otpu"), template).map_err(|e| e.to_string())?;
+        request["template"] = json!(true);
+        request["fullCell"] =
+            json!({"rate":rate,"profile":plot_index==1,"details":annotations_full});
+    }
+    request["wide"] = json!(wide);
+    request["tafel"] = json!(tafel);
+    request["pageName"] = json!(page_name);
+    request["symmetricLayout"] = json!(symmetric);
+    if let Some(v) = annotations {
+        request["aurbachAnnotations"] = v;
+    }
+    request["dir"] = json!(dir);
+    Ok(request)
+}
+
 fn prepare(mut input: Value, folder: &Path) -> Result<Value, String> {
     let classic_layout = match input.get("classicLayout") {
         None | Some(Value::Null) => false,
@@ -218,71 +288,7 @@ fn prepare(mut input: Value, folder: &Path) -> Result<Value, String> {
     for (i, scene) in scenes.iter_mut().enumerate() {
         let dir = folder.join(format!("plot{i}"));
         fs::create_dir(&dir).map_err(|e| e.to_string())?;
-        // Preserve only the bounded publication-specific layout metadata.
-        // The generic scene preparer intentionally strips unknown properties.
-        let route = scene["route"].as_str().unwrap_or("");
-        let symmetric = matches!(route, "symmetric_cycle" | "symmetric_rate");
-        let plot_index = scene["plotIndex"].as_u64().unwrap_or(0);
-        let page_name = match route {
-            "aurbach" => "Aurbach CE",
-            "long_ce" if scene["title"] == "Full range" => "Long-cycle CE - all cycles",
-            "long_ce" => "Long-cycle CE - comparison",
-            "cycle_profiles" if plot_index == 0 => "Voltage-capacity profiles",
-            "cycle_profiles" => "Half-cell overpotential",
-            "symmetric_cycle" | "symmetric_rate" if plot_index == 0 => "Symmetric cell voltage",
-            "symmetric_cycle" | "symmetric_rate" => "Symmetric cell polarization",
-            "full_cycling" if plot_index == 0 => "Full cell cycling",
-            "full_cycling" => "Full cell voltage profiles",
-            "full_rate" if plot_index == 0 => "Full cell rate performance",
-            "full_rate" => "Full cell voltage profiles",
-            _ => "EchemSpan plot",
-        };
-        let page_name = format!("{} {}", page_name, i + 1);
-        let annotations = match scene.get("aurbachAnnotations") {
-            None | Some(Value::Null) => None,
-            Some(v) => {
-                let values = v
-                    .as_array()
-                    .filter(|v| v.len() == 3)
-                    .ok_or("Invalid Aurbach annotations")?;
-                if scene["route"] != "aurbach"
-                    || values
-                        .iter()
-                        .any(|v| !v.as_f64().is_some_and(f64::is_finite))
-                {
-                    return Err("Invalid Aurbach annotations".into());
-                }
-                Some(v.clone())
-            }
-        };
-        let full = classic_layout
-            && matches!(route, "full_cycling" | "full_rate")
-            && scene["publication"] == true
-            && plot_index <= 1;
-        let rate = route == "full_rate";
-        let annotations_full = if full {
-            full_annotations(scene.get("fullCell"))?
-        } else {
-            Value::Null
-        };
-        let mut request = crate::origin::prepare(scene, &dir)?;
-        if full {
-            let template: &[u8] = if plot_index == 0 {
-                include_bytes!("../../templates/LongCycleCE.otpu")
-            } else {
-                include_bytes!("../../templates/CycleProfiles.otpu")
-            };
-            fs::write(dir.join("Graph.otpu"), template).map_err(|e| e.to_string())?;
-            request["template"] = json!(true);
-            request["fullCell"] =
-                json!({"rate":rate,"profile":plot_index==1,"details":annotations_full});
-        }
-        request["pageName"] = json!(page_name);
-        request["symmetricLayout"] = json!(symmetric);
-        if let Some(v) = annotations {
-            request["aurbachAnnotations"] = v;
-        }
-        request["dir"] = json!(dir);
+        let request = prepare_plot(scene, &dir, i)?;
         prepared.push(request);
     }
     Ok(

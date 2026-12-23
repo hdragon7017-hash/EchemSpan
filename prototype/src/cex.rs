@@ -126,6 +126,7 @@ pub(crate) fn read_cex(path: &Path) -> Result<Vec<u8>, String> {
     }
     let bytes = read_cex_limited(file, meta.len())?;
     if bytes.len() as u64 != meta.len() { return Err("CEX changed during read / 读取时文件已变化".into()); }
+    crate::source::observe(path, &bytes);
     Ok(bytes)
 }
 fn read_cex_limited<R: Read>(reader: R, limit: u64) -> Result<Vec<u8>, String> {

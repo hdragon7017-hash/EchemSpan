@@ -134,13 +134,54 @@
       ...(i.importSkipped!==undefined?{skipped:i.importSkipped}:{}),...(i.pending?{pending:i.pending}:{}),...(i.metadata?{metadata:i.metadata}:{})
     }))};
   }
-  function tafelOrigin(item){
+  function tafelOrigin(item,sampleIndex=0){
     if(!item?.data||item.error)throw Error('No valid fit / 缺少有效拟合结果');
     const {tables,metrics}=item.data;
-    return {source:name(item.path),area:item.applied?.area??1.13,
+    const colors=Array.from({length:4},(_,i)=>item.styles?.[0]?.colors?.[i]||originPalette[(sampleIndex+i)%originPalette.length]);
+    return {source:name(item.path),area:item.applied?.area??1.13,colors,
       measured:tables[0].rows,fits:tables[1].rows.map(row=>row.slice(1)),cross:metrics.map(row=>row[1])};
   }
-  async function publish(invoke,tag,obj){
+  // Applied only to Origin requests. Plotting and other exports keep their own style.
+  const originPalette=['#97B4CD','#EB8182','#FEB48A','#FEB8F9','#80B19B','#A890C4','#D1AD6C','#13489F'];
+  function originScene(scene,{sampleIndex=0,sampleOrder=[],style={},explicitColors={},explicitIndexColors={}}={}){
+    if(!scene||!Array.isArray(scene.series))throw Error('Invalid Origin plot');
+    const sampleMap=new Map(sampleOrder.map((name,i)=>[name,i]));
+    const cycles=new Map();
+    const lines=scene.series.map((line,i)=>{
+      const key=line.sampleName;
+      let index=Number.isSafeInteger(line.originSampleIndex)?line.originSampleIndex:(key!=null&&sampleMap.has(key)?sampleMap.get(key):sampleIndex);
+      // A profile has paired charge/discharge traces for each cycle.
+      // Keep paired branches together and distinguish successive cycles.
+      if(key==null&&scene.route==='cycle_profiles'&&scene.plotIndex===0&&line.cycle!=null){
+        if(!cycles.has(line.cycle))cycles.set(line.cycle,cycles.size);
+        index=cycles.get(line.cycle);
+      }else if(key==null&&scene.route==='tafel'&&i>0){
+        index=sampleIndex+i;
+      }else if(key==null&&scene.route?.startsWith('full_')&&scene.plotIndex===1){
+        index=sampleIndex+Math.floor(i/2);
+      }
+      if(key==null&&scene.route==='cycle_profiles'&&scene.plotIndex===1)index=sampleIndex+i;
+      const custom=style.colors?.[i]||explicitIndexColors[index]||explicitColors[key];
+      const color=typeof custom==='string'&&/^#[a-f0-9]{6}$/i.test(custom)?custom:originPalette[index%originPalette.length];
+      const scatter=line.width===0;
+      const result={...line,color,width:scatter?0:(style.width??3)};
+      const paired=(scene.route==='cycle_profiles'&&scene.plotIndex===0)||
+        (scene.route?.startsWith('full_')&&scene.plotIndex===1);
+      if(paired&&i%2&&line.dash==null&&!scatter)result.dash=[5,3];
+      if(scatter||(line.marker&&line.marker!=='none'))result.radius=style.radius??7.5;
+      return result;
+    });
+    return {...scene,grid:style.grid??false,originStyled:true,series:lines};
+  }
+  function originBook(book){
+    const order=(book.samples||[]).map(x=>x.name);
+    const explicitIndexColors=Object.fromEntries((book.samples||[]).map((x,i)=>[x.originSampleIndex??i,x]).filter(([,x])=>x.originExplicitColor).map(([i,x])=>[i,x.color]));
+    return {...book,plots:book.plots.map(plot=>originScene(plot,{sampleOrder:order,
+      sampleIndex:plot.originSampleIndex??0,style:plot.originOverrides||{},explicitIndexColors}))};
+  }
+  async function publish(invoke,tag,obj,originOptions){
+    if(tag===3)obj=originScene(obj,originOptions);
+    if(tag===6)obj=originBook(obj);
     const bytes=new TextEncoder().encode(' '+JSON.stringify(obj));bytes[0]=tag;
     return invoke('workspace_publish',bytes);
   }
@@ -153,6 +194,11 @@
     const items=[];
     for(const sample of doc.samples){
       const {path,options,styles}=sample;
+      // The workspace is replaced only after every extracted sample has been checked.
+      const checkInput=data=>{
+        if(sample.revision?.startsWith('sha256:')&&data.revision!==sample.revision)
+          throw Error(en?'Project input changed. Reopen the project.':'项目中的数据已变化，请重新打开项目。');
+      };
       const bad=()=>{throw Error('Invalid project parameters / 项目参数无效');};
       for(const [key,value] of Object.entries(options)){
         if(key==='auto'){if(typeof value!=='boolean')bad();}
@@ -184,6 +230,7 @@
         if(hasData){
           const response=await invoke('workspace_analyze',{path,route:'tafel_preview',options,en});
           next.data=JSON.parse(new TextDecoder().decode(response));
+          checkInput(next.data);
           next.data.plots.forEach((p,i)=>styleScene(scene(p,route,i),styles?.[i]));
         }
         if(next.data){next.importSkipped=importSkipped;restoreSkipped(next.data,importSkipped); }
@@ -191,6 +238,7 @@
         continue;
       }
       const data=JSON.parse(new TextDecoder().decode(await invoke('workspace_analyze',{path,route,options,en})));
+      checkInput(data);
       data.plots.forEach((p,i)=>styleScene(scene(p,route,i),styles?.[i]));
       restoreSkipped(data,importSkipped);
       items.push({path,options,applied:options,styles:{...styles},data,embedded:true,metadata,importSkipped});
@@ -251,5 +299,5 @@
     if(snapshot.trend){const more=el('details');more.append(el('summary',t('基准与趋势设置','Baseline and trend settings')),el('pre',JSON.stringify({baseline:snapshot.trend.baseline_key,...snapshot.trend.settings},null,2)));d.append(more);}
     d.append(button(t('关闭','Close'),()=>d.close()));
   }
-  root.Advanced={history,restoreSkipped,project,tafelOrigin,publish,load,styleScene,edit,report};
+  root.Advanced={history,restoreSkipped,project,tafelOrigin,publish,load,styleScene,originScene,originBook,edit,report};
 })(typeof window==='undefined'?globalThis:window);

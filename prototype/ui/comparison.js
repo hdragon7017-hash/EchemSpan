@@ -31,6 +31,7 @@
     const first=entries[0].plot;
     if(!first||!Array.isArray(first.series))throw Error('Select a plot / 请选择曲线图');
     const lines=[];
+    entries=entries.map((e,i)=>({...e,originSampleIndex:e.originSampleIndex??i}));
     if(route==='long_ce') entries=entries.map((e,i)=>({...e,_i:i})).sort((a,b)=>{const x=a.onset,y=b.onset;return x==null?(y==null?a._i-b._i:-1):y==null?1:y-x||a._i-b._i;});
     for(const e of entries){
       const p=e.plot;
@@ -44,7 +45,7 @@
         if(!x.length)throw Error('No data in selected range / 选段内没有可用数据');
         const profile=route==='cycle_profiles'&&index===0;
         const direction=profile?(s.label||p.series[i%2]?.label||(i%2?'Discharge':'Charge')):undefined;
-        lines.push({...s,x,y,color:e.color,sampleName:e.name,...(profile?{direction,dash:i%2?[5,3]:[]} : {}),label:profile?(firstVisible?e.name:''):e.name+(p.series.length>1&&!(route==='tafel'&&mode==='raw')?' · '+(s.label||String(i+1)):'')});firstVisible=false;
+        lines.push({...s,x,y,color:e.color,sampleName:e.name,originSampleIndex:e.originSampleIndex,...(profile?{direction,dash:i%2?[5,3]:[]} : {}),label:profile?(firstVisible?e.name:''):e.name+(p.series.length>1&&!(route==='tafel'&&mode==='raw')?' · '+(s.label||String(i+1)):'')});firstVisible=false;
       });
     }
     if(!lines.length)throw Error('No finite data / 没有有效数据');
@@ -103,7 +104,7 @@
           }
           c.note.textContent=suggested?t('建议末圈 / 起点：','Suggested end / onset: ')+suggested.cutoff+' / '+(suggested.onset??'—')+' · '+(reasons[suggested.reason]||''):t('无起点信息','Onset unavailable');
         }
-        return {item:c.entry.item,plot:c.entry.plot,name:c.name.value.trim()||c.entry.name,color:c.color.value,onset,cutoff,first,best:best.value===String(itemIndex),
+        return {item:c.entry.item,plot:c.entry.plot,name:c.name.value.trim()||c.entry.name,color:c.color.value,originSampleIndex:itemIndex,originExplicitColor:c.color.value.toLowerCase()!==c.entry.color.toLowerCase(),onset,cutoff,first,best:best.value===String(itemIndex),
           manual:c.cutoff?.value?c.cutoff.valueAsNumber:null,start:c.first?.value?c.first.valueAsNumber:1};});
         bookEntries=selected.map(e=>({...e,cutoff:e.manual,first:e.start}));base=combine(selected,route,scene,tab,mode.value);current=root.Advanced.styleScene(base,style);chart=root.EchemChart.mount(canvas,current,s=>{status.textContent=s||'';});status.textContent='';}
       catch(e){status.textContent=String(e.message||e);const ctx=canvas.getContext('2d');ctx?.clearRect(0,0,canvas.width,canvas.height);}
@@ -113,7 +114,7 @@
       saving=true;body.inert=true;status.textContent=t('正在导出…','Exporting…');
       try{let bytes,result;const k=kind.value,view=chart.snapshot();
         if(k==='book')result=await root.Advanced.publish(invoke,6,await root.NativeBooks.build({entries:bookEntries,route,en,invoke,scene,style,classicLayout}));
-        else if(k==='origin')result=await root.Advanced.publish(invoke,3,view);
+        else if(k==='origin')result=await root.Advanced.publish(invoke,3,view,{style,sampleOrder:bookEntries.map(e=>e.name),explicitIndexColors:Object.fromEntries(bookEntries.filter(e=>e.originExplicitColor).map(e=>[e.originSampleIndex,e.color]))});
         else {if(k==='svg')bytes=new TextEncoder().encode(root.EchemVector(view));
           else if(k==='vectorpdf')bytes=await root.exportVectorPdf(view,invoke);
           else if(k==='csv'){

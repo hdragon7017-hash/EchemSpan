@@ -46,7 +46,7 @@ function scene(plot, method, index) {
 }
 async function main() {
   const data=analyze(options);
-  const item={path:source,data,applied:options,metadata:{test_conditions:'quoted "sample" 测试'}};
+  const item={path:source,embedded:process.argv[7]==='synthetic',data,applied:options,metadata:{test_conditions:'quoted "sample" 测试'}};
   const entries=[{item,name:'样品 A',color:'#27658b'}];
   if(route==='long_ce') entries.push({item,name:'样品 B',color:'#c46646'});
   const invoke=async (command,args)=>{
@@ -54,7 +54,7 @@ async function main() {
       throw Error('Unexpected UI analysis request');
     return new TextEncoder().encode(JSON.stringify(analyze(args.options)));
   };
-  const payload=await globalThis.NativeBooks.build({entries,route,en:false,invoke,scene,classicLayout:layout==='classic'});
+  const payload=globalThis.Advanced.originBook(await globalThis.NativeBooks.build({entries,route,en:false,invoke,scene,classicLayout:layout==='classic'}));
   fs.writeFileSync(output,JSON.stringify(payload));
   process.stdout.write(JSON.stringify({route,samples:payload.samples.length,plots:payload.plots.length,
     audit:payload.samples.map(s=>s.audit.map(t=>t.title))})+'\n');

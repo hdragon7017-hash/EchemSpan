@@ -27,6 +27,36 @@ class Privacy(unittest.TestCase):
                 self.assertTrue(audit.inspect_bytes(data, (), True))
         self.assertTrue(audit.inspect_bytes(image.replace(b'ole32.dll', b'other.dll'), (), True))
 
+    def test_runtime_table_boundaries_preserve_real_addresses(self):
+        import struct
+        image = bytearray(1024)
+        image[:2] = b'MZ'
+        struct.pack_into('<I', image, 60, 64)
+        struct.pack_into('<4sHH', image, 64, b'PE\0\0', 0x8664, 3)
+        struct.pack_into('<H', image, 84, 240)
+        image[88:90] = b'\x0b\x02'
+        struct.pack_into('<II', image, 88 + 136, 0x680000, 24)
+        for i, (name, rva, size, pos) in enumerate([
+                (b'.text', 0x2e6000, 0x2000, 512),
+                (b'.pdata', 0x680000, 24, 640),
+                (b'.xdata', 0x696000, 0x1000, 768)]):
+            struct.pack_into('<8sIIII', image, 328 + i*40, name, size, rva, 128, pos)
+        struct.pack_into('<IIIIII', image, 640, 0x2e6f10, 0x2e6ffb, 0x696540,
+                         0x2e7000, 0x2e7543, 0x696550)
+        raw = bytes(image)
+        self.assertTrue(audit.MAIL.search(raw.replace(b'\0', b'')))
+        self.assertFalse(audit.inspect_bytes(raw, (), True))
+        for enc in ('utf8', 'utf-16-le'):
+            address = ('person' + '@private.invalid').encode(enc)
+            self.assertTrue(audit.inspect_bytes(raw + b' ' + address, (), True))
+            self.assertTrue(audit.inspect_bytes(raw[:640] + address + raw[664:], (), True))
+        for index in (60, 64, 68, 88, 224, 368, 640):
+            broken = bytearray(raw)
+            broken[index] ^= 0x80
+            if index == 640:
+                broken[642] = 0xff
+            self.assertEqual(audit.separate_runtime_addresses(bytes(broken)), bytes(broken))
+
     def test_no_mock_drive_exemptions(self):
         for path in [b'raw/sample.txt', b'sample.csv']:
             self.assertTrue(audit.audit_file('tests/demo.py', b'X:' + b'/' + path, {}, ()))

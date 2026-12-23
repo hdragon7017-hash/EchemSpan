@@ -6,6 +6,7 @@ import sys
 import hashlib
 from pathlib import Path, PurePosixPath
 import re
+import struct
 import subprocess
 import zipfile
 
@@ -63,14 +64,56 @@ IMPORT_RUN = (b'dwmapi.dll\0\0' + (0x697140).to_bytes(4, 'little') * 13 +
               b'msimg32.dll\0' + (0x69717c).to_bytes(4, 'little') * 3 + b'ole32.dll\0')
 
 
+def separate_runtime_addresses(raw):
+    """Preserve NUL boundaries in a validated x64 PE exception table.
+
+    Joining little-endian RVAs can manufacture an email across unrelated
+    fields. All original bytes are scanned first. Fail closed if headers,
+    function ranges, unwind references or table boundaries do not match.
+    """
+    try:
+        pe, = struct.unpack_from('<I', raw, 60)
+        signature, machine, count = struct.unpack_from('<4sHH', raw, pe)
+        size, = struct.unpack_from('<H', raw, pe + 20)
+        header = pe + 24
+        if (signature != b'PE\0\0' or machine != 0x8664 or not 3 <= count <= 96 or
+                size < 144 or raw[header:header+2] != b'\x0b\x02'):
+            return raw
+        directory = struct.unpack_from('<II', raw, header + 112 + 3*8)
+        sections = {}
+        for i in range(count):
+            name, length, start, stored, pos = struct.unpack_from(
+                '<8sIIII', raw, header + size + i*40)
+            sections[name.rstrip(b'\0')] = start, length, stored, pos
+        code, code_len, _, _ = sections[b'.text']
+        unwind, unwind_len, _, _ = sections[b'.xdata']
+        start, length, stored, pos = sections[b'.pdata']
+    except (struct.error, KeyError):
+        return raw
+    if (directory != (start, length) or not length or length % 12 or
+            pos < header + size + count*40 or length > stored or pos + stored > len(raw)):
+        return raw
+    table = raw[pos:pos+length]
+    previous = code
+    for begin, end, info in struct.iter_unpack('<III', table):
+        if not (previous <= begin < end <= code + code_len and
+                unwind <= info < unwind + unwind_len and info % 4 == 0):
+            return raw
+        previous = end
+    # Retain the original scan if a real wide-string address occurs here.
+    if any(MAIL.search(table[i:].decode('utf-16-le', 'replace').encode()) for i in (0, 1)):
+        return raw
+    return raw[:pos] + table.replace(b'\0', b' ') + raw[pos+length:]
+
+
 def inspect_bytes(raw, private, binary=False, historical=False, fixture=False, notices=False):
     lower = raw.lower()
     if any(m in lower for m in private):
         return 'local identifier'
     for value in (raw, raw.replace(b'\0', b'')) if binary else (raw,):
         mail = MAIL.search(value)
-        if mail and binary and value is not raw and raw.startswith(b'MZ') and IMPORT_RUN in raw:
-            separated = raw.replace(IMPORT_RUN, IMPORT_RUN.replace(b'\0', b' '))
+        if mail and binary and value is not raw and raw.startswith(b'MZ'):
+            separated = separate_runtime_addresses(raw).replace(IMPORT_RUN, IMPORT_RUN.replace(b'\0', b' '))
             mail = MAIL.search(separated.replace(b'\0', b''))
         if mail and notices:
             mail = any(hashlib.sha256(line).hexdigest() not in UPSTREAM_CREDITS

@@ -243,6 +243,7 @@ fn measurements(
 ) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>, [usize; 3]), String> {
     let bytes = crate::offline::read_file(path, 256 * 1024 * 1024)
         .map_err(|e| format!("{}: {e}", msg(en, "无法读取文件", "Cannot read file")))?;
+    crate::source::observe(path, &bytes);
     let (x, current, skipped) = parse(&bytes, en)?;
     let area = match options.get("area") {
         None => 1.13,
