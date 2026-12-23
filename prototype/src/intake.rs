@@ -103,14 +103,16 @@ mod tests {
     #[test]
     fn selection_is_recursive_deduplicated_and_skips_projects_and_lock_files() {
         let root = crate::project::temporary().unwrap();
-        let dir = root.0.join("二级");
+        let selection = root.0.join("selection");
+        fs::create_dir(&selection).unwrap();
+        let dir = selection.join("二级");
         fs::create_dir(&dir).unwrap();
         for name in ["a.NDAX", "~$sheet.xlsx", "b.cex", "c.esproj", "pic.png"] {
             fs::write(dir.join(name), []).unwrap();
         }
         let out = collect(
             &[
-                root.0.to_string_lossy().into_owned(),
+                selection.to_string_lossy().into_owned(),
                 dir.join("b.cex").to_string_lossy().into_owned(),
             ],
             false,
@@ -127,5 +129,6 @@ mod tests {
             .unwrap()["files"][0]["kind"],
             "project"
         );
+        fs::remove_dir_all(&selection).unwrap();
     }
 }

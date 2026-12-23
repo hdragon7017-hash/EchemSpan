@@ -16,6 +16,17 @@ class Privacy(unittest.TestCase):
         self.assertFalse(audit.inspect_bytes(b'bot@users.noreply.github.com', ()))
         self.assertTrue(audit.inspect_bytes(b'test-value', (b'value',)))
 
+    def test_import_addresses_do_not_mask_mail(self):
+        image = b'MZ' + audit.IMPORT_RUN
+        self.assertTrue(audit.MAIL.search(image.replace(b'\0', b'')))
+        self.assertFalse(audit.inspect_bytes(image, (), True))
+        for enc in ('utf8', 'utf-16-le'):
+            address = ('person' + '@private.invalid').encode(enc)
+            for data in (address + b' ' + image, image + b' ' + address,
+                         image.replace(b'imm32.dll', address)):
+                self.assertTrue(audit.inspect_bytes(data, (), True))
+        self.assertTrue(audit.inspect_bytes(image.replace(b'ole32.dll', b'other.dll'), (), True))
+
     def test_no_mock_drive_exemptions(self):
         for path in [b'raw/sample.txt', b'sample.csv']:
             self.assertTrue(audit.audit_file('tests/demo.py', b'X:' + b'/' + path, {}, ()))

@@ -3,8 +3,8 @@ use serde_json::Value;
 use std::{
     fs::{self, File},
     io::{Read, Write},
-    path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    path::Path,
+    time::UNIX_EPOCH,
 };
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
@@ -161,24 +161,7 @@ pub fn save(file: &mut File, mut v: Value, allowed: &[String]) -> Res<()> {
     Ok(())
 }
 
-pub struct Inputs(pub PathBuf);
-impl Drop for Inputs {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-pub fn temporary() -> Res<Inputs> {
-    let dir = std::env::temp_dir().join(format!(
-        "EchemSpan-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(err)?
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).map_err(err)?;
-    Ok(Inputs(dir))
-}
+pub use crate::privacy::{Inputs, temporary};
 pub fn open(path: &Path) -> Res<(Value, Inputs)> {
     let mut archive = ZipArchive::new(File::open(path).map_err(err)?).map_err(err)?;
     if archive.len() > 10000 { return Err("Too many project entries / 项目条目过多".into()); }
@@ -201,7 +184,7 @@ pub fn open(path: &Path) -> Res<(Value, Inputs)> {
         if source.size() > LIMIT - total {
             return Err("Project exceeds 2 GiB".into());
         }
-        let folder = guard.0.join(i.to_string());
+        let folder = crate::privacy::sample_dir(&guard.0, i, sample["name"].as_str().unwrap());
         fs::create_dir(&folder).map_err(err)?;
         let target = folder.join(sample["name"].as_str().unwrap());
         let mut out = File::create_new(&target).map_err(err)?;
@@ -256,16 +239,7 @@ mod tests {
     }
     #[test]
     fn portable_roundtrip() {
-        let f = std::env::temp_dir().join(format!(
-            "EchemSpan-test-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&f).unwrap();
-        let guard = Inputs(f);
+        let guard = temporary().unwrap();
         let path = guard.0.join("样品.txt");
         fs::write(&path, "source").unwrap();
         let v = serde_json::json!({"format":"EchemSpan","version":1,"active":0,"route":"tafel","samples":[{"name":"样品.txt","options":{"area":1.13},"path":path,"revision":revision(&path).unwrap()}]});

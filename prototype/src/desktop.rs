@@ -382,7 +382,7 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
     let config = &mut context.config_mut().app.windows[0];
     config.url = tauri::WebviewUrl::App("workbench.html".into());
     config.title = "EchemSpan".into();
-    let probe_guard = if probe && standalone {
+    let probe_guard = if probe {
         Some(crate::project::temporary().expect("Temporary folder"))
     } else {
         None
@@ -390,6 +390,11 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
 
     let builder = tauri::Builder::default()
         .plugin(crate::offline::navigation())
+        .setup(move |app| {
+            let state = app.state::<Desktop>();
+            crate::privacy::setup(app, probe, state.probe_files.as_deref())?;
+            Ok(())
+        })
         .manage(Desktop {
             payload: Mutex::new(Some(data)),
             exports: Mutex::new(Vec::new()),
@@ -428,6 +433,9 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
             }
         })
         .invoke_handler(tauri::generate_handler![
+            crate::privacy::privacy_status,
+            crate::privacy::privacy_set,
+            crate::privacy::privacy_clear,
             native_folder,
             native_intake,
             native_exports,

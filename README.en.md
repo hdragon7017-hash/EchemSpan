@@ -6,7 +6,7 @@
   <img src="design/download-en.svg" width="396" alt="Download the latest EchemSpan release for Windows x64">
 </a>
 
-**[Download v0.1.1 ZIP · 2.87 MiB](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.1/EchemSpan-v0.1.1-Windows-x64.zip)**　·　[Release notes & checksum](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
+**[Download v0.1.3 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.3/EchemSpan-v0.1.3-Windows-x64.zip)**　·　[Release notes & checksum](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 </div>
 
-> The main branch includes v0.1.2 offline and file protection checks. The download above is still v0.1.1. See [input limits and verification](validation/VALIDATION.md#离线与数据安全检查) and [precision results](validation/PRECISION.md) in Chinese.
+> **v0.1.3** adds [Research privacy](#research-privacy) with startup cleanup enabled by default. [Release notes](releases/v0.1.3.md) · [File protection and verification](validation/VALIDATION.md#离线与数据安全检查) · [Precision results](validation/PRECISION.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/en/HomeDark.png">
@@ -86,6 +86,12 @@ Inspect the fitted lines and their intersection, then export the results to Exce
 
 > Publication figures and sample overlays retain the current zoom level on export. Click **Reset zoom** to export the full curve. Symmetric cell plots show the entire recording by default.
 
+## Research privacy
+
+Open **Research privacy** in the home sidebar or the workspace project menu. Starting in v0.1.3, EchemSpan cleans up verified, inactive temporary folders on startup by default. You can also select **Clear temporary files**. Turning off automatic cleanup does not enable automatic saving of measurements or input paths during routine analysis and plotting.
+
+Opening projects and exporting PDF or Origin files can require temporary files. Saved `.esproj` projects include original data. Review them before sharing. Cleanup preserves active files, unmarked older folders, saved projects and exports, appearance, language and saved presets. It does not clear records maintained by Windows, WebView2 or Origin.
+
 ## Documentation and validation
 
 The detailed guides and validation records below are in Chinese.
@@ -102,6 +108,6 @@ Internal business R&D, commercial contract analysis, paid services, commercial i
 
 Citation is welcome and voluntary. Choose **Cite this repository** on GitHub or see [CITATION.cff](CITATION.cff).
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.1.1) [Computer software]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.1).
+> hdragon7017-hash (2026). *EchemSpan* (v0.1.3) [Computer software]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.3).
 
 [Licensing inquiries](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry) are public. Please post only a general request and leave out personal contact information, research data and confidential details.

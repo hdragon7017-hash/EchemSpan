@@ -6,7 +6,7 @@
   <img src="design/download.svg" width="396" alt="下载最新版 EchemSpan · Windows x64">
 </a>
 
-**[直接下载 v0.1.1 ZIP · 2.87 MiB](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.1/EchemSpan-v0.1.1-Windows-x64.zip)**　·　[更新说明与校验值](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
+**[直接下载 v0.1.3 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.3/EchemSpan-v0.1.3-Windows-x64.zip)**　·　[更新说明与校验值](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 </div>
 
-> 主分支 v0.1.2 已增加离线运行与数据保护检查。[文件大小限制和验证方法](validation/VALIDATION.md#离线与数据安全检查) · [精度复核](validation/PRECISION.md)。上方下载仍为已发布的 v0.1.1。
+> **v0.1.3** 新增[科研数据隐私](#科研数据隐私)，默认在启动时清理闲置的临时文件。[更新说明](releases/v0.1.3.md) · [文件保护与验证](validation/VALIDATION.md#离线与数据安全检查) · [精度复核](validation/PRECISION.md)。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/WorkbenchDark.png">
@@ -86,6 +86,12 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 > 论文画布和多样品叠图会沿用当前缩放范围。需要完整曲线时，先点击「重置缩放」。对称电池默认显示完整时长。
 
+## 科研数据隐私
+
+在首页侧栏或工作区的「项目与批量」菜单打开 **科研数据隐私**。v0.1.3 默认在启动时清理可确认归属且不再使用的临时目录，也可以随时点击「清理临时文件」。关闭自动清理后，普通分析与绘图仍不会自动保存实验数据或输入路径。
+
+打开项目、导出 PDF 或 Origin 时可能需要临时文件。主动保存的 `.esproj` 包含原始数据，分享前请检查内容。清理会保留正在使用的文件、旧版无标记目录、已保存的项目与导出、外观、语言及手动保存的模板。系统、WebView2 和 Origin 自身的记录不在清理范围内。
+
 ## 文档与验证
 
 [完整操作指南](GUIDE.md)　·　[趋势分析方法](TREND_METHODS.md)　·　[数值与导出验证](validation/VALIDATION.md)　·　[合成数据精度报告](validation/PRECISION.md)　·　[构建与开发](prototype/README.md)　·　[反馈问题](https://github.com/hdragon7017-hash/EchemSpan/issues)
@@ -100,6 +106,6 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 如软件对研究有帮助，欢迎自愿引用。点击仓库首页的 **Cite this repository** 或查看 [CITATION.cff](CITATION.cff)。
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.1.1) [计算机软件]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.1).
+> hdragon7017-hash (2026). *EchemSpan* (v0.1.3) [计算机软件]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.3).
 
 [商业授权咨询](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry)为公开页面。请只说明一般需求，勿上传实验数据、个人联系方式或保密材料。

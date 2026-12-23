@@ -358,7 +358,7 @@ fn import_sample(
     } else {
         format!("sample-{index}.txt")
     };
-    let sub = folder.join(index.to_string());
+    let sub = crate::privacy::sample_dir(folder, index, &safe_name);
     fs::create_dir(&sub).map_err(failure)?;
     let path = sub.join(&safe_name);
     let mut file = fs::File::create_new(&path).map_err(failure)?;

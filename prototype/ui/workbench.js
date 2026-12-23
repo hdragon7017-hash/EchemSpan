@@ -172,6 +172,7 @@
         if(nativeHome && action==='language'){
           localize(config,!config.en);if(!config.probe)localStorage.setItem('echemspan.language',config.en?'en':'zh');browse(section);return;
         }
+        if(nativeHome && action==='privacy'){window.openPrivacySettings(config.en,invoke);return;}
         if(nativeHome && action==='help'){LabTools.help(config.en);return;}
         if(nativeHome && action==='templates'){chooseMethod();return;}
         if(nativeHome && action==='demo'){
@@ -313,6 +314,17 @@
       if(nativeHome){
         root.querySelector('[data-action="language"]').click();
         root.querySelector('[data-action="language"]').click();
+        const privacyState=await invoke('privacy_status');
+        root.querySelector('[data-action="privacy"]').click();
+        const privacy=document.querySelector('dialog.privacy-dialog');
+        if(!privacy?.open||typeof privacyState.enabled!=='boolean'||privacy.scrollWidth>privacy.clientWidth+1)
+          throw Error('Privacy settings unavailable');
+        privacy.close();
+        const disabled=await invoke('privacy_set',{enabled:false});
+        const cleared=await invoke('privacy_clear');
+        const restored=await invoke('privacy_set',{enabled:true});
+        if(!privacyState.enabled||disabled.enabled||cleared.enabled||cleared.removed!==0||
+          cleared.skipped!==0||!restored.enabled)throw Error('Privacy cleanup test failed');
         root.querySelector('[data-action="help"]').click();
         const help=document.querySelector('dialog.lab-options');
         if(!help||help.querySelectorAll('details').length!==6)throw Error('Missing guide');

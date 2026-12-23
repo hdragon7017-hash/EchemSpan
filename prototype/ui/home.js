@@ -46,6 +46,7 @@
       const b=button("", "side-item"+(action==="home"?" active":""),action,send), i=el("span","side-icon"); i.append(navIcon(action)); b.append(i,el("span","",t(zh,english))); if(action==="home")b.setAttribute("aria-current","page"); nav.append(b);
     }
     side.append(nav); const foot=el("div","side-bottom");
+    if(config.native)foot.append(button(t("科研数据隐私","Research privacy"),"side-item","privacy",send));
     foot.append(button(t("帮助与说明","Help"),"side-item","help",send));
     side.append(foot);
     const content=el("section","home-content"), top=el("header","home-top"), title=el("div","home-title"); title.append(el("h1","",t("工作台","Workbench")));

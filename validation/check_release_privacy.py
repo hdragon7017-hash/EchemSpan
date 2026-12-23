@@ -53,12 +53,25 @@ def markers(deny=None):
                  for enc in ('utf8', 'utf-16-le'))
 
 
+# MinGW emits repeated 32-bit import addresses between DLL names. Removing
+# every NUL can splice those addresses and library names into a fictitious
+# email. Keep boundaries for this exact reviewed import sequence only. Scan
+# the original bytes as well, and never exclude a file or an email address.
+IMPORT_RUN = (b'dwmapi.dll\0\0' + (0x697140).to_bytes(4, 'little') * 13 +
+              b'gdi32.dll\0\0\0' + (0x697154).to_bytes(4, 'little') * 3 +
+              b'imm32.dll\0\0\0' + (0x697168).to_bytes(4, 'little') +
+              b'msimg32.dll\0' + (0x69717c).to_bytes(4, 'little') * 3 + b'ole32.dll\0')
+
+
 def inspect_bytes(raw, private, binary=False, historical=False, fixture=False, notices=False):
     lower = raw.lower()
     if any(m in lower for m in private):
         return 'local identifier'
     for value in (raw, raw.replace(b'\0', b'')) if binary else (raw,):
         mail = MAIL.search(value)
+        if mail and binary and value is not raw and raw.startswith(b'MZ') and IMPORT_RUN in raw:
+            separated = raw.replace(IMPORT_RUN, IMPORT_RUN.replace(b'\0', b' '))
+            mail = MAIL.search(separated.replace(b'\0', b''))
         if mail and notices:
             mail = any(hashlib.sha256(line).hexdigest() not in UPSTREAM_CREDITS
                        for line in value.split(b'\n') if MAIL.search(line))

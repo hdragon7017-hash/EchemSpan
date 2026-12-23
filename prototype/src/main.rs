@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod offline;
+mod privacy;
 mod analysis;
 mod legacy;
 mod legacy_save;
