@@ -249,7 +249,6 @@ pub(crate) fn prepare_plot(scene: &mut Value, dir: &Path, i: usize) -> Result<Va
     request["wide"] = json!(wide);
     request["tafel"] = json!(tafel);
     request["pageName"] = json!(page_name);
-    request["symmetricLayout"] = json!(symmetric);
     if let Some(v) = annotations {
         request["aurbachAnnotations"] = v;
     }

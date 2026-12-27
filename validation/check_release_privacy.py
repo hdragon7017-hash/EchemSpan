@@ -64,6 +64,53 @@ IMPORT_RUN = (b'dwmapi.dll\0\0' + (0x697140).to_bytes(4, 'little') * 13 +
               b'msimg32.dll\0' + (0x69717c).to_bytes(4, 'little') * 3 + b'ole32.dll\0')
 
 
+def separate_import_addresses(raw):
+    """Keep DLL boundaries only where the PE descriptors prove their RVAs.
+
+    MinGW relocates this exact import run whenever the image changes size.
+    Never remove bytes, mask a DLL name or skip the original raw-byte scan.
+    """
+    try:
+        pe, = struct.unpack_from('<I', raw, 60)
+        magic, machine, count = struct.unpack_from('<4sHH', raw, pe)
+        size, = struct.unpack_from('<H', raw, pe + 20)
+        header = pe + 24
+        if (magic != b'PE\0\0' or machine != 0x8664 or not 1 <= count <= 96
+                or size < 128 or raw[header:header+2] != b'\x0b\x02'):
+            return raw
+        directory = struct.unpack_from('<II', raw, header + 120)
+        for i in range(count):
+            name, length, start, stored, pos = struct.unpack_from('<8sIIII', raw, header + size + i*40)
+            if name.rstrip(b'\0') == b'.idata':
+                break
+        else:
+            return raw
+        if (directory != (start, length) or length > stored or pos + stored > len(raw)
+                or pos < header + size + count*40):
+            return raw
+        data = raw[pos:pos+length]
+        names = [b'dwmapi.dll\0\0', b'gdi32.dll\0\0\0', b'imm32.dll\0\0\0',
+                 b'msimg32.dll\0', b'ole32.dll\0']
+        offset = first = data.index(names[0])
+        for index, name in enumerate(names):
+            desc = 20 * (15 + index)
+            if (struct.unpack_from('<I', data, desc+12)[0] != start+offset
+                    or not data.startswith(name, offset)):
+                return raw
+            offset += len(name)
+            if index < 4:
+                addresses = struct.pack('<I', start+desc+20) * (13, 3, 1, 3)[index]
+                if not data.startswith(addresses, offset):
+                    return raw
+                offset += len(addresses)
+        run = data[first:offset]
+        if any(MAIL.search(run[i:].decode('utf-16-le', 'replace').encode()) for i in (0, 1)):
+            return raw
+        return raw[:pos+first]+run.replace(b'\0', b' ')+raw[pos+offset:]
+    except (struct.error, ValueError):
+        return raw
+
+
 def separate_runtime_addresses(raw):
     """Preserve NUL boundaries in a validated x64 PE exception table.
 
@@ -113,7 +160,8 @@ def inspect_bytes(raw, private, binary=False, historical=False, fixture=False, n
     for value in (raw, raw.replace(b'\0', b'')) if binary else (raw,):
         mail = MAIL.search(value)
         if mail and binary and value is not raw and raw.startswith(b'MZ'):
-            separated = separate_runtime_addresses(raw).replace(IMPORT_RUN, IMPORT_RUN.replace(b'\0', b' '))
+            separated = separate_import_addresses(separate_runtime_addresses(raw))
+            separated = separated.replace(IMPORT_RUN, IMPORT_RUN.replace(b'\0', b' '))
             mail = MAIL.search(separated.replace(b'\0', b''))
         if mail and notices:
             mail = any(hashlib.sha256(line).hexdigest() not in UPSTREAM_CREDITS

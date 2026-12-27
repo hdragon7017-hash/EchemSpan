@@ -107,6 +107,7 @@
     action('compare','多样品叠图','Compare samples');
     action('exports','导出记录','Session exports');
     action('privacy','科研数据隐私','Research privacy');
+    action('mcp','AI 接入（MCP）','AI access (MCP)');
     action('guide','帮助与说明','User guide');
     action('report','批量结果','Batch results');
     if(tafel){
@@ -145,6 +146,7 @@
         if(key==='guide'){LabTools.help(en);return;}
         if(key==='exports'){await LabTools.exportsList(invoke,t);return;}
         if(key==='privacy'){window.openPrivacySettings(en,invoke);return;}
+        if(key==='mcp'){await McpSettings.open(en,invoke);return;}
         if(key==='folder'){await pick(true);return;}
         if(key==='metadata'&&tafel){
           if(!item)throw Error(t('请先导入样品','Import a sample first'));

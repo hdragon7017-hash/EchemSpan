@@ -6,7 +6,7 @@
   <img src="design/download.svg" width="396" alt="下载最新版 EchemSpan · Windows x64">
 </a>
 
-**[直接下载 v0.1.4 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.4/EchemSpan-v0.1.4-Windows-x64.zip)**　·　[更新说明与校验值](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
+[**下载 v0.2.0 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip)　·　[AI 接入指南](MCP.md)　·　[版本说明](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.0)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 </div>
 
-> **v0.1.4** 统一八个模块的 Origin 导出样式，增加源文件一致性检查、项目完整性校验与安全保存。[更新说明](releases/v0.1.4.md) · [文件保护与验证](validation/VALIDATION.md#离线与数据安全检查) · [精度复核](validation/PRECISION.md)。
+> **v0.2.0** 新增本地 MCP 服务。AI Agent 可按路径调用八类分析，批量导出可编辑 Origin 工程和 PNG 预览。[中英文更新说明](releases/v0.2.0.md) · [验证记录](validation/VALIDATION.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/WorkbenchDark.png">
@@ -31,12 +31,26 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 ## 快速上手
 
-1. **下载并解压。** 在 [最新版发布页](https://github.com/hdragon7017-hash/EchemSpan/releases/latest) 的 **Assets** 中选择文件名以 `Windows-x64.zip` 结尾的压缩包。完整解压后，保留 `EchemSpan.exe` 和 `WebView2Loader.dll` 在同一目录，双击 EXE 启动。
+1. **下载并解压。** 将 [Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip) 完整解压到固定文件夹。保留 `EchemSpan.exe` 和 `WebView2Loader.dll` 在同一目录，双击 EXE 启动。
 2. **选择分析方法。** 从首页进入对应工作区，导入文件。也可以把文件夹拖到首页，检查自动分组后再导入。同类样品可以一次选入多份。
 3. **核对参数和曲线。** 根据实验记录核对电极面积、活化圈数或活性物质质量。修改后点击「应用参数」。需要同时对照曲线和明细时，点击顶栏「经典布局」。
 4. **保存或导出。** 按 **Ctrl + S** 保存当前工作区为 `.esproj`，下次从首页「打开项目」恢复。图表上方的 Excel 按钮导出当前样品，批量导出请用「项目与批量 → 全部导出 Excel」。
 
-> **运行环境**　解压后约 6.91 MiB，需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。日常分析和图像导出无需 Python 或 Qt。生成 OPJU 工程还需本机安装 Origin 并可使用 Windows PowerShell。
+> **运行环境**　主程序与加载库合计 7.18 MiB，需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。日常分析和图像导出无需 Python 或 Qt。生成 OPJU 工程还需本机安装 Origin 并可使用 Windows PowerShell。
+
+## AI 接入（MCP）
+
+接入 Codex 等支持本机 MCP 的 Agent 后，提供文件或文件夹的绝对路径，就可以检查数据、计算指标，或导出可编辑的 Origin 工程和 PNG。方法或实验条件不明确时，先确认缺少的信息。
+
+1. 在任意工作区打开 **项目与批量 → AI 接入（MCP）**。服务默认关闭。
+2. 可信客户端可用 **按请求路径访问**，结果放在各源文件所在目录的 `EchemSpan导出`。需要限制范围时，选择 **仅允许指定目录** 并设置输入目录和统一的导出目录。
+3. 勾选 **允许本机 Agent 调用** 并 **保存设置**。选择 **TOML · Codex** 或 **JSON · MCP**，点击 **复制配置**，合并到客户端配置并重新加载。以后无需手动打开工作台。
+
+> 用 EchemSpan 分析「文件夹绝对路径」中的对称电池循环数据，按样品叠图，导出 Origin 工程和 PNG。告诉我样品编号和保存位置。
+
+请将引号内的文字替换为实际路径。文件夹包含子目录。计算在本机完成，云端 Agent 仍可能收到路径、参数和结果摘要。
+
+[接入步骤、合成样例、八种方法的参数与排错](MCP.md) · [English MCP guide](MCP.en.md)
 
 ## 分析方法
 
@@ -81,7 +95,7 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 | :--- | :--- |
 | 比较多个样品 | 在「项目与批量 → 多样品叠图」勾选样品，修改图例和配色。 |
 | 制作论文图 | 打开「经典科研版式与导出」，设置画幅、字号和线宽，导出 PNG、TIFF、SVG 或矢量 PDF。位图默认 600 dpi。 |
-| 在 Origin 中继续编辑 | Tafel 可导出实测与拟合双图。电池工作区选择「Origin · 完整工程与核验表」，生成 OPJU 和 PNG 预览。 |
+| 在 Origin 中继续编辑 | Tafel 可导出实测与拟合双图。电池工作区选择「Origin · 完整工程与核验表」，生成 OPJU 和 PNG 预览。导出保留 Origin 新建图或所载模板的图页和图层尺寸。 |
 | 保留分析过程 | 保存 `.esproj` 以保留原始输入、已应用参数和绘图设置。旧版 Tafel 项目可从首页导入 `.tafelproj`。 |
 
 > 论文画布和多样品叠图会沿用当前缩放范围。需要完整曲线时，先点击「重置缩放」。对称电池默认显示完整时长。
@@ -110,6 +124,6 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 如软件对研究有帮助，欢迎自愿引用。点击仓库首页的 **Cite this repository** 或查看 [CITATION.cff](CITATION.cff)。
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.1.4) [计算机软件]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.4).
+> hdragon7017-hash (2026). *EchemSpan* (v0.2.0) [计算机软件]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
 
 [商业授权咨询](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry)为公开页面。请只说明一般需求，勿上传实验数据、个人联系方式或保密材料。

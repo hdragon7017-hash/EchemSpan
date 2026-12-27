@@ -314,6 +314,13 @@
       if(nativeHome){
         root.querySelector('[data-action="language"]').click();
         root.querySelector('[data-action="language"]').click();
+        for(const english of [false,true]){
+          const mcp=await McpSettings.open(english,invoke);
+          const snippet=JSON.parse(mcp.querySelector('textarea').value);
+          if(!mcp.open||mcp.scrollWidth>mcp.clientWidth+1||snippet.mcpServers.echemspan.args[0]!=='--mcp')
+            throw Error('MCP settings unavailable');
+          mcp.close();
+        }
         const privacyState=await invoke('privacy_status');
         root.querySelector('[data-action="privacy"]').click();
         const privacy=document.querySelector('dialog.privacy-dialog');

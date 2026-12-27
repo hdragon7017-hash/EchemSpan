@@ -17,3 +17,14 @@
 .lab .panel .bottom .cycle-control{max-width:145px;font-size:12px}
 .records [role=button]{cursor:pointer}
 .records [role=button]:hover,.records [role=button]:focus-visible{background:var(--tint);color:var(--accent)}
+
+dialog.mcp-settings{box-sizing:border-box;width:min(640px,94vw);max-height:91vh;overflow:auto;font-size:13px}
+.mcp-settings .mcp-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:9px 0}
+.mcp-settings .mcp-row>h2,.mcp-settings .mcp-row>strong,.mcp-settings .mcp-row>span{margin:0;flex:1 1 160px;min-width:0}
+.mcp-settings .mcp-row>span{color:var(--muted);overflow-wrap:anywhere;user-select:text}
+.mcp-settings .mcp-row>label{display:flex;align-items:center;gap:6px}
+.mcp-settings .mcp-presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
+.mcp-settings .mcp-presets input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:6px;color:var(--ink);background:var(--surface);border:1px solid var(--field);border-radius:6px}
+.mcp-settings textarea{display:block;width:100%;box-sizing:border-box;height:108px;white-space:pre;font-family:Consolas,monospace;font-size:12px}
+.mcp-settings .mcp-status{margin:6px 0;min-height:1.5em}.mcp-settings .mcp-status.bad{color:var(--danger,#c14636)}
+.mcp-settings .mcp-row:last-child{justify-content:flex-end;margin-bottom:0}

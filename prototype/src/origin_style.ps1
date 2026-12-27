@@ -1,12 +1,8 @@
 # Only bundled constants and validated numbers enter LabTalk. Captions use COM.
-function Set-ESFrame($layer,$layout,$dual,$gutter=0) {
-    $p=$layout.page; $f=$layout.frame_pct
-    $left=$f[0]+$gutter; $width=$f[2]-$gutter
-    if ($dual) { $width=100-2*$left }
-    $cmd="page.kar=0;page.width=$($p[0]);page.height=$($p[1]);page.kar=1;"
-    $cmd+="layer.unit=1;layer.left=$left;layer.top=$($f[1]);layer.width=$width;layer.height=$($f[3]);"
-    if (-not $dual) {$cmd+='layer.x.showaxes=3;layer.y.showaxes=3;layer.x2.showopposite=1;layer.y2.showopposite=1;'}
-    if ($layer.Execute($cmd) -ne 1) {throw 'Origin page layout failed'}
+# Keep the page and layer geometry supplied by Origin or the loaded template.
+function Show-ESOppositeAxes($layer) {
+    $cmd='layer.x.showaxes=3;layer.y.showaxes=3;layer.x2.showopposite=1;layer.y2.showopposite=1;'
+    if ($layer.Execute($cmd) -ne 1) {throw 'Origin axis visibility failed'}
 }
 
 function Set-ESAxes($layer,$layout,$side,$dual,$extra=0) {

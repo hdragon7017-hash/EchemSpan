@@ -1,5 +1,11 @@
 # EchemSpan 操作与技术指南
 
+## AI 接入（MCP）
+
+在任意分析工作区打开「项目与批量 → AI 接入（MCP）」，选择“按请求路径访问”或“仅允许指定目录”，启用并保存。前者适用于可信客户端，按源文件所在目录分别保存到 `EchemSpan导出`。复制配置到本机 Agent 后，可以直接提供文件路径进行分析。只想检查文件时，可请 Agent 调用 `inspect_data`。需要工程时，单文件可用 `export_origin`，多个样品可用 `process_batch`。如有待确认的实验条件，按仪器记录补充后再导出。
+
+[中文教程与合成样例](MCP.md) · [English MCP guide](MCP.en.md)
+
 [返回首页](README.md) · [下载最新版本](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
 
 这是一个使用 Tauri 和 Rust 的 Windows 桌面分析软件，支持 CHI 文本 Tafel、锂铜半电池 Aurbach CE、半电池长循环 CE、逐圈充放电及过电位、锂对称电池循环与倍率、全电池长循环与倍率，可导出可编辑的 Origin 工程和 PNG。Tafel 支持批量分析、项目恢复与趋势分析。

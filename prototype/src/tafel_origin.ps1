@@ -35,8 +35,7 @@ function SetAxes($layer,$values) {
     Exec $layer "layer.x.from=$($a[0]);layer.x.to=$($a[1]);layer.x.inc=$($a[2]);layer.y.from=$($a[3]);layer.y.to=$($a[4]);layer.y.inc=$($a[5]);"
 }
 function Style($layer,$s,$isMeasured) {
-    $g=if ($isMeasured) {0} else {[double]$s.layout.fit_tick_gutter_percent_of_page}
-    Set-ESFrame $layer $esStyle.layouts.standard $false $g
+    Show-ESOppositeAxes $layer
     if ($isMeasured) {
         Set-ESColor $layer 1 0
         # The stock measured plot stores independent symbol and line colors.

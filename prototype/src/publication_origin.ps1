@@ -48,7 +48,7 @@ try {
     $first.Parent.LongName=$pageName
     $full=$request.fullCell
     $layout=if ($request.wide) {$esStyle.layouts.wide} else {$esStyle.layouts.standard}
-    Set-ESFrame $first $layout $dual
+    if (-not $dual) {Show-ESOppositeAxes $first}
     if ($request.template) {
         $shapes=Labels $first
         $notes=$request.aurbachAnnotations
@@ -319,10 +319,6 @@ try {
         $scene=$inputRequest.plots[$i].scene; $counts=$allCounts[$i]
         if (-not $inputRequest.quick) {$bookName="ESData$i";$graphName="ESGraph$i"}
         $w=$o.FindWorksheet("[$bookName]1")
-        if ($inputRequest.plots[$i].symmetricLayout -and $scene.publication) {
-            $page=$o.FindGraphLayer("[$graphName]1").Parent
-            if ($page.Height -le 0 -or [Math]::Abs($page.Width/$page.Height - 8976/4724) -gt 0.01) {throw 'Saved symmetric page ratio mismatch'}
-        }
         if (-not $w -or $w.Cols -lt 2*$scene.series.Count) {throw 'Incomplete worksheet'}
         for ($side=0;$side -lt $(if ($null -ne $scene.rightLimits) {2} else {1});$side++) {
             $l=$o.FindGraphLayer("[$graphName]$($side+1)")

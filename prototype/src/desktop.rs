@@ -393,6 +393,7 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
             crate::privacy::setup(app, probe, state.probe_files.as_deref())?;
             Ok(())
         })
+        .manage(crate::mcp_settings::FolderGrants::default())
         .manage(Desktop {
             payload: Mutex::new(Some(data)),
             exports: Mutex::new(Vec::new()),
@@ -431,6 +432,9 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
             }
         })
         .invoke_handler(tauri::generate_handler![
+            crate::mcp_settings::mcp_get_settings,
+            crate::mcp_settings::mcp_set_settings,
+            crate::mcp_settings::mcp_pick_folder,
             crate::privacy::privacy_status,
             crate::privacy::privacy_set,
             crate::privacy::privacy_clear,

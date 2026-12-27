@@ -6,7 +6,7 @@
   <img src="design/download-en.svg" width="396" alt="Download the latest EchemSpan release for Windows x64">
 </a>
 
-**[Download v0.1.4 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.1.4/EchemSpan-v0.1.4-Windows-x64.zip)**　·　[Release notes & checksum](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
+[**Download v0.2.0 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip)　·　[MCP setup](MCP.en.md)　·　[Release notes](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.0)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 </div>
 
-> **v0.1.4** unifies Origin styling across eight modules and adds source checks, project integrity verification and safer exports. [Release notes](releases/v0.1.4.md) · [File protection and verification](validation/VALIDATION.md#离线与数据安全检查) · [Precision results](validation/PRECISION.md).
+> **v0.2.0** adds a local MCP server for all eight analysis methods, editable Origin projects and PNG previews. [Release notes](releases/v0.2.0.md) · [Validation](validation/VALIDATION.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/en/HomeDark.png">
@@ -31,12 +31,26 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 ## Quick start
 
-1. **Download and extract the ZIP.** Under **Assets** on the [latest release page](https://github.com/hdragon7017-hash/EchemSpan/releases/latest), choose the file ending in `Windows-x64.zip`. Extract the entire archive. Keep `EchemSpan.exe` and `WebView2Loader.dll` in the same folder, then double-click `EchemSpan.exe`.
+1. **Download and extract.** Extract the [Windows x64 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip) to a permanent folder. Keep `EchemSpan.exe` and `WebView2Loader.dll` together.
 2. **Switch to English and import data.** If the home screen opens in Chinese, click **EN** in the top bar. Choose a method and import one or more files. You can also drag a folder onto the home screen and review the suggested file groups before importing.
 3. **Check the parameters and curves.** Confirm the electrode area, number of activation cycles, or active material mass against your experiment notes. Click **Apply** after making changes. Select **Classic view** to see the plot and data table side by side with the controls.
 4. **Save or export.** Press **Ctrl + S** to save the current workspace as an `.esproj` project. Reopen it from the home screen. Click **Excel** above the plot to export the current sample, or choose **Projects & batch → Export all to Excel** for the entire workspace.
 
-> **Requirements**　The extracted app takes about 6.91 MiB and requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Analysis and figure export work without Python or Qt. Creating OPJU projects also requires a local installation of Origin and access to Windows PowerShell.
+> **Requirements**　The executable and loader total 7.18 MiB. The app requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Analysis and figure export work without Python or Qt. Creating OPJU projects also requires a local installation of Origin and access to Windows PowerShell.
+
+## AI access (MCP)
+
+Give Codex or another local MCP client an absolute file or folder path. It can check inputs, calculate metrics, or export editable Origin projects and PNG previews. If the method or a required parameter is unclear, the agent can ask before exporting.
+
+1. Open any workspace, then **Projects & batch → AI access (MCP)**. Access starts disabled.
+2. For a trusted client, **Use requested paths** saves results in `EchemSpan导出` under each source folder. To limit access, choose **Only allow selected folders** and select input folders and a single output folder.
+3. Check **Allow local agents** and click **Save settings**. Choose **TOML · Codex** or **JSON · MCP**, click **Copy config**, merge the entry into the client configuration and reload the client. The agent can now start EchemSpan in the background.
+
+> Use EchemSpan to analyze the symmetric-cell cycling data in `<absolute folder path>`. Overlay the samples, export the Origin project and PNG, and report the sample IDs and saved paths.
+
+Replace the placeholder with a local path. Folders include subfolders. Calculations run locally. Cloud agents may receive paths, settings and result summaries.
+
+[Setup, synthetic example, parameters for all eight methods and troubleshooting](MCP.en.md) · [中文接入指南](MCP.md)
 
 ## Analysis methods
 
@@ -81,7 +95,7 @@ Inspect the fitted lines and their intersection, then export the results to Exce
 | :--- | :--- |
 | Compare samples | Choose **Projects & batch → Compare samples**, select the samples to overlay, and edit the legend and colors. |
 | Prepare a publication figure | Open **Classic figures and export**. Set the figure dimensions, font size, and line width, then export PNG, TIFF, SVG, or vector PDF. Raster images default to 600 dpi. |
-| Continue editing in Origin | Export measured and fitted Tafel curves as two panels. In a battery workspace, choose **Origin · All plots and audit sheets** to create an OPJU project and a PNG preview. |
+| Continue editing in Origin | Export measured and fitted Tafel curves as two panels. In a battery workspace, choose **Origin · All plots and audit sheets** to create an OPJU project and a PNG preview. Exports retain the original page and layer dimensions of the new Origin graph or its template. |
 | Preserve your analysis | Save an `.esproj` project to keep the original inputs, applied parameters, and plot settings. Import older Tafel projects (`.tafelproj`) from the home screen. |
 
 > Publication figures and sample overlays retain the current zoom level on export. Click **Reset zoom** to export the full curve. Symmetric cell plots show the entire recording by default.
@@ -112,6 +126,6 @@ Internal business R&D, commercial contract analysis, paid services, commercial i
 
 Citation is welcome and voluntary. Choose **Cite this repository** on GitHub or see [CITATION.cff](CITATION.cff).
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.1.4) [Computer software]. [GitHub](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.1.4).
+> hdragon7017-hash (2026). *EchemSpan* (v0.2.0) [Computer software]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
 
 [Licensing inquiries](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry) are public. Please post only a general request and leave out personal contact information, research data and confidential details.

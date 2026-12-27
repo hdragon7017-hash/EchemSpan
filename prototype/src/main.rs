@@ -9,6 +9,11 @@ mod legacy_save;
 mod cex;
 mod cex_symmetric;
 mod native;
+mod mcp;
+mod mcp_jobs;
+mod mcp_settings;
+mod mcp_analysis;
+mod mcp_render;
 mod intake;
 mod summary;
 mod origin;
@@ -281,6 +286,14 @@ fn main() {
     }));
     let started = Instant::now();
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.len() == 1 && args[0] == "--mcp" {
+        mcp::run();
+        return;
+    }
+    if args.len() == 1 && args[0] == "--mcp-render" {
+        mcp_render::run();
+        return;
+    }
     if args.len() == 1 && args[0] == "--origin-preview" {
         origin_preview::run();
         return;

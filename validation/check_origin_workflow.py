@@ -81,7 +81,7 @@ def verify(exe, files, selected, build_only=False, classic_layout=False, review=
     if not build_only:
         import originpro as op
         from origin_output import origin_session
-        from check_origin_style import assert_style
+        from check_origin_style import assert_style, graph_geometry, reference_geometry
     with TemporaryDirectory(dir=ROOT / 'build', prefix='check-origin-workflow-') as td:
         temp = Path(td)
         for route in selected:
@@ -112,15 +112,13 @@ def verify(exe, files, selected, build_only=False, classic_layout=False, review=
             with Image.open(target.with_suffix('.png')) as image:
                 image.load()
                 assert image.width == 2400 and image.height > 0
-                if route.startswith('symmetric_'):
-                    assert abs(image.width / image.height - 8976 / 4724) < 0.01, (route, image.size)
-                if classic_layout and route == 'full_rate':
-                    assert abs(image.width / image.height - 6432 / 4923) < 0.01, (route, image.size)
+                preview_size = image.size
             if review:
                 review.mkdir(parents=True, exist_ok=True)
                 for suffix in ('.opju', '.png'):
                     shutil.copyfile(target.with_suffix(suffix), review / (route + suffix))
             with origin_session(op, RuntimeError):
+                defaults = [reference_geometry(op, route, plot) for plot in payload['plots']]
                 assert op.open(str(target), readonly=True)
                 for i, plot in enumerate(payload['plots']):
                     graph = op.find_graph(f'ESGraph{i}')
@@ -130,6 +128,11 @@ def verify(exe, files, selected, build_only=False, classic_layout=False, review=
                     assert sheet
                     assert graph.lname and not graph.lname.startswith('ESGraph'), (route, i, graph.lname)
                     assert sheet.get_book().lname == graph.lname + ' - data', (route, i, sheet.get_book().lname)
+                    geometry = graph_geometry(op, graph)
+                    assert geometry == defaults[i], (route, i, geometry, defaults[i])
+                    if i == 0:
+                        width, height = geometry[0][:2]
+                        assert abs(preview_size[1] - preview_size[0] * height / width) <= 1, (route, preview_size)
                     assert_style(op, graph, plot, route)
                     if classic_layout and route.startswith('full_'):
                         details = plot['fullCell']

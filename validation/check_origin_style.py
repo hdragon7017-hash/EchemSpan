@@ -32,6 +32,38 @@ ROUTES = ('tafel', 'aurbach', 'long_ce', 'cycle_profiles', 'symmetric_cycle',
 STYLE = json.loads((ROOT / 'templates/ThesisStyle/ThesisStyle.json').read_text(encoding='utf8'))
 
 
+def graph_geometry(op, graph):
+    """Read page size, aspect lock and layer bounds in each layer's original units."""
+    graph.activate()
+    fields = ('page.width', 'page.height', 'page.kar', 'layer.unit',
+              'layer.left', 'layer.top', 'layer.width', 'layer.height')
+    result = []
+    for layer in graph:
+        layer.activate()
+        values = tuple(op.lt_float(key) for key in fields)
+        assert all(math.isfinite(v) for v in values) and min(*values[:2], *values[-2:]) > 0, values
+        result.append(values)
+    return result
+
+
+def reference_geometry(op, route, scene):
+    """Take a fresh reference on this machine, before plotting any data."""
+    index = scene.get('plotIndex', 0)
+    templates = {'aurbach': ['AurbachCE'], 'long_ce': ['LongCycleCE'],
+                 'cycle_profiles': ['CycleProfiles'],
+                 'full_cycling': ['LongCycleCE', 'CycleProfiles'],
+                 'full_rate': ['LongCycleCE', 'CycleProfiles']}
+    choices = templates.get(route, [])
+    template = str(ROOT / 'templates' / (choices[index] + '.otpu')) if index < len(choices) else 'line'
+    graph = op.new_graph(template=template)
+    try:
+        if scene.get('rightLimits'):
+            graph.add_layer(2)
+        return graph_geometry(op, graph)
+    finally:
+        graph.destroy()
+
+
 def label_contains(layer, name, expected):
     label = layer.label(name)
     assert label and expected in label.text, (name, expected, label and label.text)
@@ -139,10 +171,13 @@ def quick(exe, mapping, selected, index):
         # originpro cannot reuse its process-global COM connection after exit.
         with origin_session(op, RuntimeError):
             for route, target, scene in outputs:
+                defaults = reference_geometry(op, route, scene)
                 assert op.open(str(target), readonly=True)
                 graph = op.find_graph('EchemSpan')
                 sheet = op.find_sheet('w', '[ESData]1')
                 assert graph and sheet, route
+                geometry = graph_geometry(op, graph)
+                assert geometry == defaults, (route, geometry, defaults)
                 assert_data(graph, sheet, scene, route)
                 assert_style(op, graph, scene, route)
                 print('verified quick', route, 'plot', index, 'all source coordinates and style', flush=True)

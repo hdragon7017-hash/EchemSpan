@@ -27,6 +27,34 @@ class Privacy(unittest.TestCase):
                 self.assertTrue(audit.inspect_bytes(data, (), True))
         self.assertTrue(audit.inspect_bytes(image.replace(b'ole32.dll', b'other.dll'), (), True))
 
+    def test_relocated_import_names_require_correct_descriptors(self):
+        import struct
+        image = bytearray(1536)
+        image[:2] = b'MZ'
+        struct.pack_into('<I', image, 60, 64)
+        struct.pack_into('<4sHH', image, 64, b'PE\0\0', 0x8664, 1)
+        struct.pack_into('<H', image, 84, 240)
+        image[88:90] = b'\x0b\x02'
+        start = 0x6e6000
+        struct.pack_into('<II', image, 88+120, start, 1024)
+        struct.pack_into('<8sIIII', image, 328, b'.idata', 1024, start, 1024, 512)
+        offset = 512
+        for i, name in enumerate([b'dwmapi.dll', b'gdi32.dll', b'imm32.dll', b'msimg32.dll', b'ole32.dll']):
+            struct.pack_into('<I', image, 512+(15+i)*20+12, start+offset)
+            data = name + b'\0'*(4-len(name)%4) + struct.pack('<I', start+(16+i)*20)*(13, 3, 1, 3, 0)[i]
+            image[512+offset:512+offset+len(data)] = data
+            offset += len(data)
+        raw = bytes(image)
+        self.assertTrue(audit.MAIL.search(raw.replace(b'\0', b'')))
+        self.assertFalse(audit.inspect_bytes(raw, (), True))
+        for index in (64, 208, 328, 824, 1024, 1036):
+            broken = bytearray(raw)
+            broken[index] ^= 1
+            self.assertEqual(audit.separate_import_addresses(bytes(broken)), bytes(broken))
+        for enc in ('utf8', 'utf-16-le'):
+            email = ('person' + '@private.invalid').encode(enc)
+            self.assertTrue(audit.inspect_bytes(raw + b' ' + email, (), True))
+
     def test_runtime_table_boundaries_preserve_real_addresses(self):
         import struct
         image = bytearray(1024)
