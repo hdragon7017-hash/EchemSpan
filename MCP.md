@@ -4,7 +4,7 @@
 
 EchemSpan v0.2.0 把工作台的八类分析方法开放给支持 **本机 MCP（Model Context Protocol）** 的 AI Agent。一次配置后，你可以直接提供一个文件或文件夹的绝对路径。Agent 通过工具调用 EchemSpan，计算在本机完成。你可以只看数值，也可以生成可编辑的 Origin 工程（`.opju`）和 PNG 预览。
 
-[启用服务](#启用服务) · [Codex](#接入-codex) · [其他客户端](#其他-agent-怎么接入) · [合成样例](#第一次试用) · [工具与参数](#工具与参数) · [常见问题](#常见问题)
+[启用服务](#启用服务) · [Codex](#接入-codex) · [Antigravity](#google-antigravity) · [国内 Agent](#国内-agent-接入) · [其他客户端](#其他-agent-怎么接入) · [合成样例](#第一次试用) · [工具与参数](#工具与参数) · [常见问题](#常见问题)
 
 ## 启用服务
 
@@ -36,9 +36,90 @@ startup_timeout_sec = 30
 tool_timeout_sec = 600
 ```
 
+## Google Antigravity
+
+[Google Antigravity（反重力）官方 MCP 指南](https://antigravity.google/docs/mcp/) · [用合成样例检查连接](#第一次试用)
+
+先在 EchemSpan 中[启用服务](#启用服务)。桌面版和 IDE 用 **JSON · MCP → 复制配置**。以下三种入口选一种即可，同一台电脑用同一份用户配置时无需重复添加。
+
+| 使用场景 | 从哪里进入 | 保存后怎么检查 |
+|---|---|---|
+| Antigravity App 桌面版 | 打开 **Plugins → Installed → MCP Servers**，点标题栏的 **Copy Config File Path**。用文本编辑器打开复制出的文件。较早的 2.x 版本入口可能叫 **Customizations**。 | 在 `echemspan` 旁点 **⋮ → Restart**。若未显示服务，重新启动客户端。 |
+| Antigravity IDE | 在编辑器右侧 Agent 面板顶部点 **… → MCP Servers → Manage MCP Servers → View raw config**。 | 保存 JSON，重新加载后检查 `echemspan` 的工具列表。 |
+| Antigravity CLI | 已配置桌面版时先执行 `agy mcp list`。还没有该服务时可运行下方命令。 | 进入会话输入 `/mcp`，查看连接状态和已启用的工具。 |
+
+**找不到入口时**，桌面版的 Knowledge Work 布局可能隐藏 MCP Servers。可在 **Settings → General → Interface Layout** 切换到 **Software Engineering**。如果弹窗只让填写 Server URL，请返回配置文件入口。EchemSpan 通过本机进程通信，没有服务器 URL。
+
+默认用户配置文件是 `%USERPROFILE%\.gemini\config\mcp_config.json`，实际位置以客户端显示为准。把复制的 `echemspan` 条目并入已有的 `mcpServers`。以下示例额外给一次调用留出 600 秒，便于较慢的 Origin 导出。用 EXE 的完整路径替换 `<EXE_PATH>`，JSON 内的反斜杠需写成 `\\`。
+
+```json
+{
+  "mcpServers": {
+    "echemspan": {
+      "command": "<EXE_PATH>",
+      "args": ["--mcp"],
+      "timeoutSeconds": 600
+    }
+  }
+}
+```
+
+使用 CLI 时可运行这条命令。请把双引号里的占位符换成 EXE 的实际路径，命令行里保留普通反斜杠。
+
+```powershell
+agy mcp add --type stdio echemspan -- "<EXE_PATH>" --mcp
+```
+
+如果只想让 Antigravity 检查和分析数据，可在它的 `echemspan` 对象内增加 `"enabledTools": ["inspect_data", "analyze_data"]`，同时注意 JSON 字段之间的逗号。启用此限制后，当前客户端将看不到两个导出工具。
+
+## 国内 Agent 接入
+
+这里介绍可以启动 Windows 本机进程的客户端。请先[启用服务](#启用服务)，然后按所用客户端选择一行。表中的[通用 JSON](#通用-json-配置)指 EchemSpan 设置窗口 **JSON · MCP → 复制配置** 生成的内容。如果已有其他服务，只合并 `mcpServers` 内的 `echemspan` 项。不要将含个人路径的配置文件上传到代码仓库。
+
+### 桌面应用与 IDE
+
+| 客户端与官方说明 | 添加方法 | 如何确认生效 |
+|---|---|---|
+| [Cherry Studio 桌面版](https://cherryai.com/docs/zh-cn/advanced-basic/extensions/mcp/) | 进入 **设置 → MCP → MCP 服务器 → 添加**。可选 **从 JSON 导入**，粘贴通用 JSON，或手动填写下方字段。 | 启动服务器，在详情中检查工具。再到 **工作 → 智能体菜单 → 编辑 → MCP** 为要使用的智能体启用该服务。 |
+| [腾讯 WorkBuddy 桌面版](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/MCP-Guide) | 从侧边栏 **插件 → MCP 服务器 → 配置 MCP** 打开配置。通用 JSON 可并入用户文件 `%USERPROFILE%\.workbuddy\mcp.json`。 | 保存后检查绿色连接状态，在本机任务中试用合成样例。 |
+| [腾讯 WorkBuddy Code IDE 5.0+（CodeBuddy）](https://www.codebuddy.cn/docs/ide/User-guide/MCP) | 从 **我的 MCP → 配置 MCP** 打开 `%USERPROFILE%\.codebuddy\mcp.json`。添加下方带 `type` 的 JSON 条目。 | 返回 **我的 MCP** 查看连接和工具开关。桌面版 WorkBuddy 和此 IDE 使用不同的配置文件。 |
+| [TRAE 中国版](https://docs.trae.cn/ide_add-mcp-servers) | 进入 **设置 → MCP → 添加 → 手动添加**，粘贴通用 JSON。Agent 窗口的运行环境选 **本地**。 | 在本地任务查看 MCP 列表并调用 `inspect_data`。官方文档提示 `command` 不能包含空格，请将程序完整解压到路径无空格的目录，再复制配置。 |
+| [Qoder IDE](https://docs.qoder.com/zh/user-guide/chat/model-context-protocol) | 按 `Ctrl+Shift+,` 打开设置，选择 **MCP → 我的服务 → + 添加**，在弹出的 JSON 文件中合并通用配置并保存。 | 检查连接图标，展开查看工具。若 Origin 导出经常超时，可在服务详情调长 **Request Timeout**。 |
+
+手动配置时，服务名填 `echemspan`，类型选 `STDIO`，**命令**填 `EchemSpan.exe` 的完整路径，**参数**单独填一项 `--mcp`。EchemSpan 服务本身无需 API 密钥。客户端接入模型所需的账号或密钥由客户端管理。
+
+**WorkBuddy Code IDE 配置示例**。建议从 EchemSpan 复制已有的 `command` 值，以保留路径转义。
+
+```json
+{
+  "mcpServers": {
+    "echemspan": {
+      "type": "stdio",
+      "command": "<EXE_PATH>",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+### Kimi Code 和 Qwen Code
+
+- **[Kimi Code CLI](https://moonshotai.github.io/kimi-cli/zh/customization/mcp.html)**　在 Windows 终端运行下方命令，替换双引号内的程序路径。用 `kimi mcp list` 检查配置，再进入会话输入 `/mcp` 查看已连接的服务和工具。
+- **[Qwen Code](https://qwenlm.github.io/qwen-code-docs/zh/developers/tools/mcp-server/)**　把通用 JSON 并入用户级 `%USERPROFILE%\.qwen\settings.json`。运行 `qwen`，在会话中输入 `/mcp` 查看连接、工具和日志，必要时重新连接。
+
+```powershell
+kimi mcp add --transport stdio echemspan -- "<EXE_PATH>" --mcp
+```
+
+### 接通后先做一次只读检查
+
+在客户端选好支持工具调用的模型，发送“请用 EchemSpan 的 `inspect_data` 检查我给出的合成文件，只报告方法和缺少的参数，不导出”，并附上[合成样例](#第一次试用)保存在本机的绝对路径。确认会话中确实出现工具调用。没有面积预设时应返回 `tafel` 和待确认的 `area`。如果服务已连接但对话中没有工具，请检查它是否绑定到了当前智能体、会话是否在本机、工具是否已启用。
+
+以上 Antigravity 和国内客户端的步骤依据所链接的官方文档整理，尚未逐一实机联调。仅接受远程 URL 的网页、云端任务或同名聊天应用无法通过这里的本机启动命令直接接入。
+
 ## 其他 Agent 怎么接入
 
-先完成上面的 EchemSpan 授权。下表只需选一行，使用标明的 **Windows 本机** 客户端。路径占位符 `<EXE_PATH>` 要连同尖括号一起替换成解压后的 `EchemSpan.exe` 完整路径。客户端的用户配置含本机路径，请留在本机。下列步骤按各客户端的官方文档整理。此版本在 Codex 和 MCP TypeScript SDK 上完成过联调，其他客户端请用下文的合成样例验证。
+在 EchemSpan 中启用服务后，选择对应的本机客户端。路径占位符 `<EXE_PATH>` 要连同尖括号一起替换成解压后的 `EchemSpan.exe` 完整路径。客户端的用户配置含本机路径，请留在本机。下列步骤按各客户端的官方文档整理。此版本在 Codex 和 MCP TypeScript SDK 上完成过联调，其他客户端请用下文的合成样例验证。
 
 | 客户端 | 添加服务 | 验证连接 |
 |---|---|---|
@@ -49,7 +130,7 @@ tool_timeout_sec = 600
 | [OpenCode](https://opencode.ai/docs/mcp-servers) | 在准备使用的工作区执行下方的 OpenCode 命令，检查生成的配置中有无本机绝对路径再决定是否共享。 | 执行 `opencode mcp list`。 |
 | [VS Code 中的 GitHub Copilot](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | 使用本地 Copilot 会话，运行 **Chat: Open Customizations → MCP Servers → Add Server**，选择标准输入输出和 **Global → Copilot Global**。也可使用下方专用 JSON。 | 在同一会话启用工具，确认能实际调用 `inspect_data`。 |
 
-### Claude Desktop、Cursor 和 Gemini CLI 的通用 JSON
+### 通用 JSON 配置
 
 点击 EchemSpan 中的 **JSON · MCP → 复制配置**。已有 `mcpServers` 时，只合并其中的 `echemspan` 条目，不要覆盖其他服务。JSON 字符串中的每个 Windows 反斜杠写成 `\\`。直接复制应用生成的配置即可保留正确的转义。
 

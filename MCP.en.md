@@ -6,6 +6,8 @@ EchemSpan v0.2.0 provides a local Model Context Protocol (MCP) server for electr
 
 The program runs on Windows x64 and needs the Microsoft Edge WebView2 Runtime. OPJU export also requires a licensed local Origin installation and Windows PowerShell. EchemSpan does not bundle an AI model, Python or Node.js. The agent may have its own requirements.
 
+[Codex](#configure-codex) · [Google Antigravity](#google-antigravity) · [Chinese agent clients](#chinese-agent-clients) · [Other clients](#other-local-agents) · [Try the sample](#first-test-with-synthetic-data)
+
 ## Enable access in EchemSpan
 
 1. Download and extract the complete Windows ZIP. Keep `EchemSpan.exe` and `WebView2Loader.dll` together. Open EchemSpan and choose any analysis workspace.
@@ -35,7 +37,9 @@ tool_timeout_sec = 600
 
 Restart Codex or reload its MCP servers after editing the configuration. Then ask Codex to list the EchemSpan tools. The server should expose `inspect_data`, `analyze_data`, `export_origin` and `process_batch`. Codex documents [MCP configuration](https://developers.openai.com/codex/mcp/) and [configuration file locations](https://developers.openai.com/codex/config-basic/).
 
-For another local MCP client that accepts an `mcpServers` JSON object, use the JSON entry from the dialog. Consult that client's documentation for its configuration location and merge rules. Replace the placeholder with your actual full executable path and escape Windows backslashes in JSON.
+### Standard JSON for local MCP clients
+
+For a local MCP client that accepts an `mcpServers` JSON object, use the JSON entry from the dialog. Consult that client's documentation for its configuration location and merge rules. Replace the placeholder with your actual full executable path and escape Windows backslashes in JSON.
 
 ```json
 {
@@ -48,6 +52,87 @@ For another local MCP client that accepts an `mcpServers` JSON object, use the J
 }
 ```
 
+## Google Antigravity
+
+[Official MCP guide](https://antigravity.google/docs/mcp/) · [Test with a synthetic file](#first-test-with-synthetic-data)
+
+First [enable access](#enable-access-in-echemspan). For the app or IDE, select **JSON · MCP → Copy config** in EchemSpan. Choose one of the following entry points. Clients sharing the same user configuration need only one entry.
+
+| Client | Where to configure | How to verify |
+|---|---|---|
+| Antigravity App | Go to **Plugins → Installed → MCP Servers** and click **Copy Config File Path** in the header. Open that file in a text editor. Earlier 2.x versions may call this section **Customizations**. | Choose **⋮ → Restart** next to `echemspan`, or restart the app if the entry has not appeared. |
+| Antigravity IDE | In the agent side panel, select **… → MCP Servers → Manage MCP Servers → View raw config**. | Save, reload and check the available tools for `echemspan`. |
+| Antigravity CLI | Run `agy mcp list` first. If the server is missing, use the command below. | Enter `/mcp` in a session to see connection status and enabled tools. |
+
+In the app, the Knowledge Work layout can hide MCP Servers. Choose **Settings → General → Interface Layout → Software Engineering** to see the section. If prompted for a Server URL, return to the config file. EchemSpan runs as a local process.
+
+The default user file is `%USERPROFILE%\.gemini\config\mcp_config.json`. Follow the path shown by the client. Merge the `echemspan` entry into the existing `mcpServers` object. The optional timeout below allows up to 600 seconds for an Origin export. Replace `<EXE_PATH>` with the full executable path and escape each backslash in JSON.
+
+```json
+{
+  "mcpServers": {
+    "echemspan": {
+      "command": "<EXE_PATH>",
+      "args": ["--mcp"],
+      "timeoutSeconds": 600
+    }
+  }
+}
+```
+
+For the CLI, replace the placeholder and keep normal Windows backslashes inside the quotes.
+
+```powershell
+agy mcp add --type stdio echemspan -- "<EXE_PATH>" --mcp
+```
+
+To restrict this Antigravity entry to read-only tools, add `"enabledTools": ["inspect_data", "analyze_data"]` to its `echemspan` object, separating JSON properties with commas. This hides both export tools in this client.
+
+## Chinese agent clients
+
+These instructions cover clients that can run a process on the local Windows computer. [Enable access](#enable-access-in-echemspan) first. [Standard JSON](#standard-json-for-local-mcp-clients) means the output of **JSON · MCP → Copy config** in EchemSpan. If other servers are already configured, merge only the `echemspan` entry under `mcpServers`. Keep personal paths out of shared repositories.
+
+### Desktop apps and IDEs
+
+| Client and official reference | Setup | Check |
+|---|---|---|
+| [Cherry Studio](https://cherryai.com/docs/zh-cn/advanced-basic/extensions/mcp/) | In **Settings → MCP → MCP Servers → Add**, import the standard JSON or enter the fields manually. | Start the server and inspect its tools. In **Work**, open the agent menu and select **Edit → MCP** to enable it for that agent. |
+| [Tencent WorkBuddy desktop](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/MCP-Guide) | Use **Plugins → MCP Servers → Configure MCP**. Merge the standard JSON into `%USERPROFILE%\.workbuddy\mcp.json` for user-level access. | Look for a green connection indicator and try a local task. |
+| [Tencent WorkBuddy Code IDE 5.0+ (CodeBuddy)](https://www.codebuddy.cn/docs/ide/User-guide/MCP) | In **My MCP → Configure MCP**, open `%USERPROFILE%\.codebuddy\mcp.json`. Use the explicit `type` example below. | Return to **My MCP** and check tool availability. The IDE and WorkBuddy desktop have separate settings files. |
+| [TRAE China](https://docs.trae.cn/ide_add-mcp-servers) | Choose **Settings → MCP → Add → Add manually** and paste the standard JSON. In the Agent window select **Local**. | Call `inspect_data` in a local task. TRAE documents a restriction on spaces in `command`. Extract the entire app to a path without spaces before copying the config. |
+| [Qoder IDE](https://docs.qoder.com/zh/user-guide/chat/model-context-protocol) | Press `Ctrl+Shift+,` and choose **MCP → My Services → + Add**. Merge the standard JSON in the editor and save. | Check the link icon and expand the tool list. Increase **Request Timeout** in the service details if needed for Origin exports. |
+
+For manual entry use the name `echemspan`, transport `stdio`, the absolute executable path in **Command**, and one argument `--mcp`. EchemSpan itself requires no API key. Your client manages credentials for its model.
+
+**WorkBuddy Code IDE example**. Use the escaped command value from EchemSpan.
+
+```json
+{
+  "mcpServers": {
+    "echemspan": {
+      "type": "stdio",
+      "command": "<EXE_PATH>",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+### Kimi Code and Qwen Code
+
+- **[Kimi Code CLI](https://moonshotai.github.io/kimi-cli/en/reference/kimi-mcp.html)**. Replace the quoted path in the command below. Run `kimi mcp list` to check registration, then `/mcp` in a session to check connected servers and loaded tools.
+- **[Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/developers/tools/mcp-server/)**. Merge the standard JSON into `%USERPROFILE%\.qwen\settings.json`. Run `qwen` and enter `/mcp` to view tools, check logs or reconnect.
+
+```powershell
+kimi mcp add --transport stdio echemspan -- "<EXE_PATH>" --mcp
+```
+
+### Verify with a read-only call
+
+Select a tool-capable model. Ask the agent to call `inspect_data` with the absolute path of the [synthetic file](#first-test-with-synthetic-data) and report the method and missing fields without exporting. Look for an actual tool call. Expect `tafel` and a request for `area` if there is no saved area. If tools are missing, check the current agent's bindings, execution host and tool permissions.
+
+The Antigravity and Chinese client setup steps follow the linked documentation. These clients have not been individually tested with this release. A hosted task or web chat that accepts only remote URLs cannot launch this local executable directly.
+
 ## Other local agents
 
 Enable access in EchemSpan first. Follow the instructions for your client below. Each client must be able to start a local Windows process. Replace `<EXE_PATH>` with the absolute path of `EchemSpan.exe`. In a shell command, keep the quotes and use normal Windows backslashes. In JSON, escape each backslash. Keep configuration files containing machine-specific paths out of shared repositories.
@@ -56,9 +141,9 @@ The steps below follow each client's documentation. This release was tested with
 
 | Client | Setup | Check |
 |---|---|---|
-| [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | Use **Settings → Developer → Edit Config**. Merge the JSON above into `%APPDATA%\Claude\claude_desktop_config.json`. | Quit completely, restart and check the tools in chat. |
-| [Cursor](https://cursor.com/docs/context/mcp) | Merge the JSON above into `%USERPROFILE%\.cursor\mcp.json` for user access, or `.cursor/mcp.json` in a single project. | Reload the editor, enable the server and ask the agent to inspect the sample. |
-| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | Merge the JSON above into `%USERPROFILE%\.gemini\settings.json`. Start in a folder you trust. | Use `gemini mcp list`, then `/mcp` in the session. Untrusted folders may prevent stdio connections. |
+| [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) | Use **Settings → Developer → Edit Config**. Merge the [standard JSON](#standard-json-for-local-mcp-clients) into `%APPDATA%\Claude\claude_desktop_config.json`. | Quit completely, restart and check the tools in chat. |
+| [Cursor](https://cursor.com/docs/context/mcp) | Merge the [standard JSON](#standard-json-for-local-mcp-clients) into `%USERPROFILE%\.cursor\mcp.json` for user access, or `.cursor/mcp.json` in a single project. | Reload the editor, enable the server and ask the agent to inspect the sample. |
+| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | Merge the [standard JSON](#standard-json-for-local-mcp-clients) into `%USERPROFILE%\.gemini\settings.json`. Start in a folder you trust. | Use `gemini mcp list`, then `/mcp` in the session. Untrusted folders may prevent stdio connections. |
 | [Claude Code](https://code.claude.com/docs/en/mcp) | Run the Claude Code command below in a Windows terminal to add a user-level entry. | Run `claude mcp get echemspan` or use `/mcp` in a session. |
 | [OpenCode](https://opencode.ai/docs/mcp-servers) | Run the OpenCode command below in the intended workspace. | Run `opencode mcp list`. |
 | [GitHub Copilot in VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | In a local Copilot session use **Chat: Open Customizations → MCP Servers → Add Server**. Select stdio and **Global → Copilot Global**, or use the dedicated JSON below. | Enable the tools in that session and call `inspect_data`. |

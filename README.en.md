@@ -50,7 +50,9 @@ Give Codex or another local MCP client an absolute file or folder path. It can c
 
 Replace the placeholder with a local path. Folders include subfolders. Calculations run locally. Cloud agents may receive paths, settings and result summaries.
 
-[Setup, synthetic example, parameters for all eight methods and troubleshooting](MCP.en.md) · [中文接入指南](MCP.md)
+[Codex](MCP.en.md#configure-codex) · [Google Antigravity](MCP.en.md#google-antigravity) · [Chinese agent clients](MCP.en.md#chinese-agent-clients) · [Other clients](MCP.en.md#other-local-agents)
+
+The guide includes Cherry Studio, Tencent WorkBuddy desktop and WorkBuddy Code IDE, TRAE China, Qoder IDE, Kimi Code CLI and Qwen Code. [Try the synthetic sample](MCP.en.md#first-test-with-synthetic-data) or [check settings for all eight methods](MCP.en.md#analysis-methods-and-settings).
 
 ## Analysis methods
 

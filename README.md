@@ -50,7 +50,9 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 请将引号内的文字替换为实际路径。文件夹包含子目录。计算在本机完成，云端 Agent 仍可能收到路径、参数和结果摘要。
 
-[接入步骤、合成样例、八种方法的参数与排错](MCP.md) · [English MCP guide](MCP.en.md)
+[Codex](MCP.md#接入-codex) · [Google Antigravity](MCP.md#google-antigravity) · [国内 Agent](MCP.md#国内-agent-接入) · [其他客户端](MCP.md#其他-agent-怎么接入)
+
+国内客户端教程覆盖 Cherry Studio、腾讯 WorkBuddy 桌面版与 WorkBuddy Code IDE、TRAE 中国版、Qoder IDE、Kimi Code CLI 和 Qwen Code。可先用[合成样例](MCP.md#第一次试用)验证连接，再查阅[分析参数与排错说明](MCP.md#工具与参数)。
 
 ## 分析方法
 
