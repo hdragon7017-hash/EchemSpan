@@ -1,14 +1,14 @@
 # 用 AI Agent 分析电化学数据并导出 Origin 工程
 
-[返回首页](README.md) · [English](MCP.en.md) · [下载 Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip)
+[返回首页](README.md) · [English](MCP.en.md) · [下载 Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip)
 
-EchemSpan v0.2.1 把工作台的八类分析方法开放给支持 **本机 MCP（Model Context Protocol）** 的 AI Agent。一次配置后，你可以直接提供一个文件或文件夹的绝对路径。Agent 通过工具调用 EchemSpan，计算在本机完成。你可以只看数值，也可以生成可编辑的 Origin 工程（`.opju`）和 PNG 预览。
+EchemSpan v0.2.2 把工作台的八类分析方法开放给支持 **本机 MCP（Model Context Protocol）** 的 AI Agent。一次配置后，你可以直接提供一个文件或文件夹的绝对路径。Agent 通过工具调用 EchemSpan，计算在本机完成。你可以只看数值，也可以生成可编辑的 Origin 工程（`.opju`）和 PNG 预览。
 
 [启用服务](#启用服务) · [Codex](#接入-codex) · [Antigravity](#google-antigravity) · [国内 Agent](#国内-agent-接入) · [其他客户端](#其他-agent-怎么接入) · [合成样例](#第一次试用) · [工具与参数](#工具与参数) · [常见问题](#常见问题)
 
 ## 启用服务
 
-**已接入的用户**　从 v0.2.0 或更早版本升级时，请先停止 EchemSpan 的 MCP 服务，按[升级步骤](README.md#软件更新)替换程序和加载库，再重启 AI 客户端。程序路径未变时，沿用原配置即可。
+**已接入的用户**　v0.2.1 用户可先保存项目，打开「软件更新」→「检查更新」→「下载并重启」，完成后重新连接 MCP。没有更新入口时，请先停止 EchemSpan 的 MCP 服务，按[升级步骤](README.md#软件更新)替换程序和加载库，再重启 AI 客户端。程序路径未变时，沿用原配置即可。
 
 1. 将 Windows x64 ZIP 完整解压到固定目录，保留同目录的 `EchemSpan.exe` 和 `WebView2Loader.dll`。需要 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。分析和工具调用无需额外安装 Python 或 Node.js。导出 OPJU 和配套 PNG 还需要本机 Origin 和 Windows PowerShell，请先启动一次 Origin 并完成授权。
 2. 双击 `EchemSpan.exe`，进入任意分析工作区，打开 **项目与批量 → AI 接入（MCP）**。选择下表中的一种访问模式。

@@ -16,6 +16,25 @@ const byClass=(e,cls)=>descendants(e).find(x=>x.className===cls);
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const base=(over={})=>({current:'0.2.0',enabled:true,skipped:null,lastCheck:null,release:null,notify:false,...over});
 const release={version:'0.2.1',notes:'<script>unsafe()</script>\nChanges',size:3145728};
+test('a failed download offers only the official manual URL and permits retry',async()=>{
+  setup();
+  const latest={...release,version:'0.2.2'};
+  const ui=api.create(async(name,args)=>{
+    if(name==='update_status')return base({current:'0.2.1',release:latest});
+    if(name==='update_install'){assert.equal(args.version,'0.2.2');throw Error('download_offline');}
+    throw Error('unexpected');
+  });
+  const dialog=ui.open(false);await dialog.updateReady;
+  await byClass(dialog,'update-install').onclick();
+  const text=byClass(dialog,'update-status').textContent;
+  assert.match(text,/已确认新版/);
+  assert.ok(text.endsWith('https://github.com/hdragon7017-hash/EchemSpan/releases/latest'));
+  assert.equal(byClass(dialog,'update-install').disabled,false);
+  assert.match(api.message('check_offline',true),/check the version/);
+  assert.match(api.message('rate_limit',false),/请求频率/);
+  assert.match(api.message('proxy_auth',true),/proxy requires authentication/);
+  assert.ok(!api.message('integrity',false).includes('https://'));
+});
 test('a pending automatic result refreshes an open dialog and a skipped version can be restored',async()=>{
   setup();let resolve,action;
   const ui=api.create(async(name,args)=>{

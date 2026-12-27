@@ -2,8 +2,13 @@
 ((root) => {
   const message=(err,en)=>{
     const key=String(err?.message||err).trim().toLowerCase();
+    const manual='https://github.com/hdragon7017-hash/EchemSpan/releases/latest';
     const texts={
       offline:['无法连接更新服务器，请检查网络后重试。','Cannot reach the update server. Check your connection and try again.'],
+      check_offline:['无法从 GitHub 查询或复核版本。请检查网络及 Windows 代理设置后重试，或手动下载。','Cannot check the version on GitHub. Check your connection and Windows proxy settings or download manually.'],
+      download_offline:['已确认新版，但未能从 GitHub 下载安装包。请稍后重试，或手动下载。','The version was confirmed, but the GitHub download failed. Try again later or download manually.'],
+      proxy_auth:['网络代理要求身份验证。请在浏览器中手动下载。','The proxy requires authentication. Download the update in your browser.'],
+      rate_limit:['GitHub 暂时限制了请求频率。请稍后重试，或手动下载。','GitHub is limiting requests. Try again later or download manually.'],
       busy:['已有更新操作正在进行，请稍后重试。','Another update operation is in progress. Try again shortly.'],
       storage:['无法读取或保存更新设置，请检查本机权限。','Cannot read or save update settings. Check local permissions.'],
       metadata:['无法读取更新信息，请稍后重试。','Cannot read update information. Try again later.'],
@@ -15,7 +20,8 @@
       recovery:['无法自动恢复。请先保存项目，关闭程序后从安装目录下的 .echemspan-update-… 文件夹取回 previous.bin，并将其恢复为 EchemSpan.exe。','Automatic recovery failed. Save your projects, close the app and restore previous.bin from the .echemspan-update-… folder in the installation directory as EchemSpan.exe.'],
       disabled:['自动检查已关闭，仍可手动检查。','Automatic checks are off. You can still check manually.']
     };
-    return (texts[key]||['操作未完成，请稍后重试。','The operation could not be completed. Try again.'])[en?1:0];
+    const text=(texts[key]||['操作未完成，请稍后重试。','The operation could not be completed. Try again.'])[en?1:0];
+    return ['check_offline','download_offline','proxy_auth','rate_limit'].includes(key)?text+' '+manual:text;
   };
   function create(invoke){
     let state=null,started=false,mounted=null,language=false,activeDialog=null;

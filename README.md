@@ -6,7 +6,7 @@
   <img src="design/download.svg" width="396" alt="下载最新版 EchemSpan · Windows x64">
 </a>
 
-[**下载 v0.2.1 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip)　·　[AI 接入指南](MCP.md)　·　[版本说明](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.1)
+[**下载 v0.2.2 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip)　·　[AI 接入指南](MCP.md)　·　[版本说明](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.2)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 </div>
 
-> **v0.2.1** 新增[软件更新](#软件更新)，支持直接导入采用 NDC 5 单表格式的新威 NDAX 文件。手动选圈会按样品跳过缺失或不完整的圈，八个模块导出的图页和图层均沿用本机 Origin 默认尺寸。[中英文更新说明](releases/v0.2.1.md) · [验证记录](validation/VALIDATION.md)
+> **v0.2.2** 改进了 Windows 代理兼容性和更新失败提示。仍标为 v0.2.1 的早期构建可以[在线升级](#软件更新)，获得新威 NDC 5 导入和全电池长循环绘图修复。GitHub 正式版 v0.2.1 已包含这些修复，计算方法保持不变。[中英文更新说明](releases/v0.2.2.md) · [验证记录](validation/VALIDATION.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/WorkbenchDark.png">
@@ -31,7 +31,7 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 ## 快速上手
 
-1. **下载并解压。** 将 [Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) 完整解压到固定文件夹。保留 `EchemSpan.exe` 和 `WebView2Loader.dll` 在同一目录，双击 EXE 启动。
+1. **下载并解压。** 将 [Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip) 完整解压到固定文件夹。保留 `EchemSpan.exe` 和 `WebView2Loader.dll` 在同一目录，双击 EXE 启动。
 2. **选择分析方法。** 从首页进入对应工作区，导入文件。也可以把文件夹拖到首页，检查自动分组后再导入。同类样品可以一次选入多份。
 3. **核对参数和曲线。** 根据实验记录核对电极面积、活化圈数或活性物质质量。修改后点击「应用参数」。需要同时对照曲线和明细时，点击顶栏「经典布局」。
 4. **保存或导出。** 按 **Ctrl + S** 保存当前工作区为 `.esproj`，下次从首页「打开项目」恢复。图表上方的 Excel 按钮导出当前样品，批量导出请用「项目与批量 → 全部导出 Excel」。
@@ -42,7 +42,11 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 在首页左下角打开「软件更新」，可查看当前版本、手动检查更新或关闭自动检查。默认在启动后检查 GitHub 正式版，每 24 小时最多自动检查一次。分析和绘图可以离线使用，检查更新不会发送实验文件、路径或计算结果。
 
-**从 v0.2.0 或更早版本升级**　先保存项目并关闭程序，暂停已连接的 MCP 服务。[下载 v0.2.1](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) 并解压，将包内的 `EchemSpan.exe` 和 `WebView2Loader.dll` 一起复制到原程序目录，替换同名文件。保留项目和实验数据。重新打开首页，确认「软件更新」显示 v0.2.1。沿用原路径时无需修改快捷方式或 MCP 配置。
+**从 v0.2.1 在线升级**　保存项目，关闭其他 EchemSpan 窗口。打开首页左下角「软件更新」，点击「检查更新」。确认目标为 v0.2.2 后，选择「下载并重启」。重启后回到此处核对版本。手动检查无需等待 24 小时。
+
+**从没有更新入口的旧版升级，或在线更新失败时**　先保存项目并关闭程序，暂停已连接的 MCP 服务。[下载 v0.2.2](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip) 并解压，将包内的 `EchemSpan.exe` 和 `WebView2Loader.dll` 一起复制到原程序目录，替换同名文件。保留项目和实验数据。重新打开首页，确认「软件更新」显示 v0.2.2。沿用原路径时无需修改快捷方式或 MCP 配置。
+
+**不方便访问 GitHub 时**　程序运行和离线升级均不要求 VPN。可在能联网的设备上取得作者发布的原始 ZIP，通过 U 盘等方式复制到目标电脑，按上面的手动步骤升级。建议先按[离线升级指南](GUIDE.md#离线升级与连接故障)核对 SHA-256。
 
 **后续升级**　发现新版本后可查看更新说明，选择「稍后提醒」或「跳过此版本」。准备更新时先保存项目，再点「下载并重启」。程序会校验下载包并试运行新版，保留原安装路径和个人设置。更新后请重新连接 MCP 或重启 AI 客户端。
 
@@ -136,6 +140,6 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 如软件对研究有帮助，欢迎自愿引用。点击仓库首页的 **Cite this repository** 或查看 [CITATION.cff](CITATION.cff)。
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.2.1) [计算机软件]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
+> hdragon7017-hash (2026). *EchemSpan* (v0.2.2) [计算机软件]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
 
 [商业授权咨询](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry)为公开页面。请只说明一般需求，勿上传实验数据、个人联系方式或保密材料。

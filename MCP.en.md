@@ -2,7 +2,7 @@
 
 [中文指南](MCP.md) · [English home](README.en.md) · [Download EchemSpan](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
 
-EchemSpan v0.2.1 provides a local Model Context Protocol (MCP) server for electrochemical data analysis. A compatible local agent starts `EchemSpan.exe --mcp` and communicates through standard input and output. You can give the agent an absolute path to a measurement file or folder, ask it to analyze the data, and request an editable Origin project and PNG preview.
+EchemSpan v0.2.2 provides a local Model Context Protocol (MCP) server for electrochemical data analysis. A compatible local agent starts `EchemSpan.exe --mcp` and communicates through standard input and output. You can give the agent an absolute path to a measurement file or folder, ask it to analyze the data, and request an editable Origin project and PNG preview.
 
 The program runs on Windows x64 and needs the Microsoft Edge WebView2 Runtime. OPJU export also requires a licensed local Origin installation and Windows PowerShell. EchemSpan does not bundle an AI model, Python or Node.js. The agent may have its own requirements.
 
@@ -10,7 +10,7 @@ The program runs on Windows x64 and needs the Microsoft Edge WebView2 Runtime. O
 
 ## Enable access in EchemSpan
 
-**Existing users**　When upgrading from v0.2.0 or earlier, stop the EchemSpan MCP server, follow the [upgrade instructions](README.en.md#software-updates), and restart your AI client. Your configuration still works if the executable path stays the same.
+**Existing users**　On v0.2.1, save open projects and select **Software updates → Check for updates → Download and restart**. Reconnect MCP after upgrading. If the update panel is unavailable, stop the EchemSpan MCP server, follow the [upgrade instructions](README.en.md#software-updates), and restart your AI client. Your configuration still works if the executable path stays the same.
 
 1. Download and extract the complete Windows ZIP. Keep `EchemSpan.exe` and `WebView2Loader.dll` together. Open EchemSpan and choose any analysis workspace.
 2. Open **Projects & batch → AI access (MCP)**. If the interface opens in Chinese, select **EN** on the home screen.

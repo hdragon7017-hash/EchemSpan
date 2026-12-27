@@ -63,6 +63,9 @@ const MAX_METADATA: usize = 1024 * 1024;
 const MAX_ARCHIVE: usize = 16 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 4;
 const TOTAL_TIMEOUT: Duration = Duration::from_secs(90);
+// WinHTTP's default (0) only uses the machine-level static configuration.
+// Automatic mode includes the user's Windows proxy settings and PAC rules.
+const AUTOMATIC_PROXY: u32 = 4;
 const DISABLE_FEATURE: u32 = 63;
 const DISABLE_COOKIES_REDIRECTS_AUTHENTICATION: u32 = 1 | 2 | 4;
 const AUTOLOGON_POLICY: u32 = 77;
@@ -166,6 +169,38 @@ fn text_header(request: &Handle, header: u32) -> Option<String> {
     String::from_utf16(&buf[..len as usize / 2]).ok()
 }
 
+fn response_error(status: u32) -> &'static str {
+    match status {
+        407 => "proxy_auth",
+        429 => "rate_limit",
+        408 | 500 | 502 | 503 | 504 => "offline",
+        _ => "http_error",
+    }
+}
+
+fn request_with_retry(
+    download: bool,
+    started: Instant,
+    mut request: impl FnMut() -> Result<Vec<u8>, &'static str>,
+) -> Result<Vec<u8>, &'static str> {
+    let first = request();
+    // Start over at GitHub to obtain a fresh redirect. Never retry invalid
+    // metadata, a rejected redirect, a digest mismatch or a permanent HTTP error.
+    let result = if matches!(first, Err("offline"))
+        && started.elapsed() + Duration::from_secs(1) < TOTAL_TIMEOUT
+    {
+        std::thread::sleep(Duration::from_millis(400));
+        request()
+    } else {
+        first
+    };
+    result.map_err(|error| match error {
+        "offline" | "http_error" if download => "download_offline",
+        "offline" | "http_error" => "check_offline",
+        other => other,
+    })
+}
+
 fn get(
     host: &str,
     path: &str,
@@ -174,8 +209,27 @@ fn get(
     allow_redirect: bool,
 ) -> Result<Vec<u8>, &'static str> {
     let started = Instant::now();
+    request_with_retry(expected.is_some(), started, || {
+        get_once(host, path, limit, expected, allow_redirect, started)
+    })
+}
+
+fn get_once(
+    host: &str,
+    path: &str,
+    limit: usize,
+    expected: Option<usize>,
+    allow_redirect: bool,
+    started: Instant,
+) -> Result<Vec<u8>, &'static str> {
     let session = Handle::new(unsafe {
-        WinHttpOpen(wide("EchemSpan").as_ptr(), 0, ptr::null(), ptr::null(), 0)
+        WinHttpOpen(
+            wide("EchemSpan").as_ptr(),
+            AUTOMATIC_PROXY,
+            ptr::null(),
+            ptr::null(),
+            0,
+        )
     })?;
     if unsafe { WinHttpSetTimeouts(session.0, 7000, 10000, 10000, 15000) } == 0 {
         return Err("offline");
@@ -233,7 +287,7 @@ fn get(
             continue;
         }
         if status != 200 {
-            return Err("offline");
+            return Err(response_error(status));
         }
         if let Some(length) = text_header(&request, CONTENT_LENGTH) {
             let length: usize = length.parse().map_err(|_| "metadata")?;
@@ -307,6 +361,62 @@ pub(super) fn archive(version: &str, size: usize) -> Result<Vec<u8>, &'static st
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transient_failure_retries_once_and_distinguishes_the_download() {
+        let mut calls = 0;
+        let result = request_with_retry(true, Instant::now(), || {
+            calls += 1;
+            if calls == 1 {
+                Err(response_error(503))
+            } else {
+                Ok(vec![1])
+            }
+        });
+        assert_eq!(result, Ok(vec![1]));
+        assert_eq!(calls, 2);
+        calls = 0;
+        assert_eq!(
+            request_with_retry(true, Instant::now(), || {
+                calls += 1;
+                Err("offline")
+            }),
+            Err("download_offline")
+        );
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn permanent_failures_and_exhausted_deadlines_are_not_retried() {
+        for (error, expected) in [
+            (response_error(403), "check_offline"),
+            (response_error(407), "proxy_auth"),
+            (response_error(429), "rate_limit"),
+            ("integrity", "integrity"),
+            ("metadata", "metadata"),
+        ] {
+            let mut calls = 0;
+            assert_eq!(
+                request_with_retry(false, Instant::now(), || {
+                    calls += 1;
+                    Err(error)
+                }),
+                Err(expected)
+            );
+            assert_eq!(calls, 1);
+        }
+        let mut calls = 0;
+        let result = request_with_retry(false, Instant::now() - TOTAL_TIMEOUT, || {
+            calls += 1;
+            Err("offline")
+        });
+        assert_eq!(result, Err("check_offline"));
+        assert_eq!(calls, 1);
+        assert_eq!(
+            request_with_retry(true, Instant::now(), || Err(response_error(404))),
+            Err("download_offline")
+        );
+    }
+
     #[test]
     fn redirect_requires_exact_official_https_host_and_safe_path() {
         assert_eq!(redirect("https://release-assets.githubusercontent.com/github-production-release-asset/x?sig=a%2Bb"), Some(("release-assets.githubusercontent.com", "/github-production-release-asset/x?sig=a%2Bb")));

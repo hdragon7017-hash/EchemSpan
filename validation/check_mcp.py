@@ -63,7 +63,7 @@ def check(exe, work):
         listing = catalog['tools']
         assert [t['name'] for t in listing] == ['inspect_data', 'analyze_data', 'export_origin', 'process_batch']
         assert rpc('initialize', protocolVersion='2025-11-25', capabilities={},
-                   clientInfo={'name': 'test', 'version': '1'})['result']['serverInfo']['version'] == '0.2.1'
+                   clientInfo={'name': 'test', 'version': '1'})['result']['serverInfo']['version'] == '0.2.2'
         server.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         assert rpc('ping')['result'] == {}
         assert rpc('tools/call', name='shell', arguments={})['error']['code'] == -32602

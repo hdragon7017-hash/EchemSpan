@@ -12,7 +12,7 @@
 .update-dialog .update-size{font-size:13px;margin:4px 0 12px}
 .update-dialog .update-notes{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;background:var(--bg);border-radius:8px;padding:12px}
 .update-dialog .update-status{min-height:21px;color:var(--muted);overflow-wrap:anywhere}
-.update-dialog .update-status.error{color:var(--danger)}
+.update-dialog .update-status.error{color:var(--danger);user-select:text;cursor:text}
 .update-dialog button{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--surface);color:var(--ink)}
 .update-dialog button:hover:enabled{background:var(--tint)}
 .update-dialog button:disabled{opacity:.55}

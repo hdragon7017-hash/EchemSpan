@@ -6,7 +6,7 @@
   <img src="design/download-en.svg" width="396" alt="Download the latest EchemSpan release for Windows x64">
 </a>
 
-[**Download v0.2.1 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip)　·　[MCP setup](MCP.en.md)　·　[Release notes](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.1)
+[**Download v0.2.2 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip)　·　[MCP setup](MCP.en.md)　·　[Release notes](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.2)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 </div>
 
-> **v0.2.1** adds [software updates](#software-updates), reads single-stream Neware NDC 5 files, skips unavailable cycle pairs per sample, and uses your local Origin page and layer dimensions across all eight methods. [Release notes](releases/v0.2.1.md) · [Validation](validation/VALIDATION.md)
+> **v0.2.2** improves Windows proxy support and update error messages. It offers an [in-app upgrade](#software-updates) for early builds labeled v0.2.1 that lacked the Neware NDC 5 import and full-cell cycling plot fixes. The public GitHub v0.2.1 release already included those fixes. The calculations are unchanged. [Release notes](releases/v0.2.2.md) · [Validation](validation/VALIDATION.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/en/HomeDark.png">
@@ -31,7 +31,7 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 ## Quick start
 
-1. **Download and extract.** Extract the [Windows x64 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) to a permanent folder. Keep `EchemSpan.exe` and `WebView2Loader.dll` together.
+1. **Download and extract.** Extract the [Windows x64 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip) to a permanent folder. Keep `EchemSpan.exe` and `WebView2Loader.dll` together.
 2. **Switch to English and import data.** If the home screen opens in Chinese, click **EN** in the top bar. Choose a method and import one or more files. You can also drag a folder onto the home screen and review the suggested file groups before importing.
 3. **Check the parameters and curves.** Confirm the electrode area, number of activation cycles, or active material mass against your experiment notes. Click **Apply** after making changes. Select **Classic view** to see the plot and data table side by side with the controls.
 4. **Save or export.** Press **Ctrl + S** to save the current workspace as an `.esproj` project. Reopen it from the home screen. Click **Excel** above the plot to export the current sample, or choose **Projects & batch → Export all to Excel** for the entire workspace.
@@ -42,7 +42,11 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 Open **Software updates** at the lower left of Home to see your version, check manually, or disable automatic checks. By default, the desktop app checks GitHub for a stable release on launch at most once every 24 hours. Analysis and plotting work offline. Update requests exclude experiment files, paths, and results.
 
-**Upgrading from v0.2.0 or earlier**　Save your projects, close EchemSpan, and stop any connected MCP servers for EchemSpan. [Download v0.2.1](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) and extract the ZIP. Copy both `EchemSpan.exe` and `WebView2Loader.dll` into the original application folder, replacing those two files. Keep your projects and data. Reopen **Software updates** to confirm v0.2.1. Keeping the original path preserves your shortcuts and MCP configuration.
+**Update from v0.2.1**　Save your projects and close other EchemSpan windows. At the lower left of Home, open **Software updates** and select **Check for updates**. Verify that the target is v0.2.2, choose **Download and restart**, and confirm the version on the same panel after restart. Manual checks are available immediately.
+
+**Manual upgrade for older versions or a failed online update**　Save your projects, close EchemSpan, and stop any connected MCP servers for EchemSpan. [Download v0.2.2](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip) and extract the ZIP. Copy both `EchemSpan.exe` and `WebView2Loader.dll` into the original application folder, replacing those two files. Keep your projects and data. Reopen **Software updates** to confirm v0.2.2. Keeping the original path preserves your shortcuts and MCP configuration.
+
+**Offline upgrade**　No VPN is required to run or upgrade the app offline. If GitHub is unavailable, transfer the original ZIP from the publisher using another device or a USB drive. Compare its SHA-256 with the value published by the author before following the manual steps above.
 
 **Future updates**　Read the release notes, defer the reminder, or skip that version. Save open projects before selecting **Download and restart**. EchemSpan verifies the package and tests the new executable before replacing the old one in place. Your settings stay intact. Reconnect MCP or restart the AI client after the update.
 
@@ -138,6 +142,6 @@ Internal business R&D, commercial contract analysis, paid services, commercial i
 
 Citation is welcome and voluntary. Choose **Cite this repository** on GitHub or see [CITATION.cff](CITATION.cff).
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.2.1) [Computer software]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
+> hdragon7017-hash (2026). *EchemSpan* (v0.2.2) [Computer software]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
 
 [Licensing inquiries](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry) are public. Please post only a general request and leave out personal contact information, research data and confidential details.
