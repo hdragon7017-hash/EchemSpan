@@ -57,7 +57,15 @@ jobs:
           set -euo pipefail
           file="EchemSpan-$TAG-Windows-x64.zip"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
-          gh release create "$TAG" "$file" --verify-tag --draft --title "EchemSpan $TAG · Windows x64" --notes "Windows x64 · Extract the full archive. Free for noncommercial research. Commercial use requires written permission. See LICENSE and THIRD_PARTY_NOTICES.md. ZIP SHA-256: $DIGEST"
+          notes="$RUNNER_TEMP/echemspan-notes.md"
+          {
+            if [[ -s "releases/$TAG.md" ]]; then
+              cat "releases/$TAG.md"
+              printf '\n\n'
+            fi
+            printf 'Windows x64 · Extract the full archive. Free for noncommercial research. Commercial use requires written permission. See LICENSE and THIRD_PARTY_NOTICES.md. ZIP SHA-256: %s\n' "$DIGEST"
+          } > "$notes"
+          gh release create "$TAG" "$file" --verify-tag --draft --title "EchemSpan $TAG · Windows x64" --notes-file "$notes"
           gh release download "$TAG" --pattern "$file" --dir audit
           echo "$DIGEST  audit/$file" | sha256sum -c -
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"

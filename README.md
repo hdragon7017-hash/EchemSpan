@@ -6,7 +6,7 @@
   <img src="design/download.svg" width="396" alt="下载最新版 EchemSpan · Windows x64">
 </a>
 
-[**下载 v0.2.0 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip)　·　[AI 接入指南](MCP.md)　·　[版本说明](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.0)
+[**下载 v0.2.1 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip)　·　[AI 接入指南](MCP.md)　·　[版本说明](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.1)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 </div>
 
-> **v0.2.0** 新增本地 MCP 服务。AI Agent 可按路径调用八类分析，批量导出可编辑 Origin 工程和 PNG 预览。[中英文更新说明](releases/v0.2.0.md) · [验证记录](validation/VALIDATION.md)
+> **v0.2.1** 新增[软件更新](#软件更新)，支持直接导入采用 NDC 5 单表格式的新威 NDAX 文件。手动选圈会按样品跳过缺失或不完整的圈，八个模块导出的图页和图层均沿用本机 Origin 默认尺寸。[中英文更新说明](releases/v0.2.1.md) · [验证记录](validation/VALIDATION.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/WorkbenchDark.png">
@@ -31,12 +31,20 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 ## 快速上手
 
-1. **下载并解压。** 将 [Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip) 完整解压到固定文件夹。保留 `EchemSpan.exe` 和 `WebView2Loader.dll` 在同一目录，双击 EXE 启动。
+1. **下载并解压。** 将 [Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) 完整解压到固定文件夹。保留 `EchemSpan.exe` 和 `WebView2Loader.dll` 在同一目录，双击 EXE 启动。
 2. **选择分析方法。** 从首页进入对应工作区，导入文件。也可以把文件夹拖到首页，检查自动分组后再导入。同类样品可以一次选入多份。
 3. **核对参数和曲线。** 根据实验记录核对电极面积、活化圈数或活性物质质量。修改后点击「应用参数」。需要同时对照曲线和明细时，点击顶栏「经典布局」。
 4. **保存或导出。** 按 **Ctrl + S** 保存当前工作区为 `.esproj`，下次从首页「打开项目」恢复。图表上方的 Excel 按钮导出当前样品，批量导出请用「项目与批量 → 全部导出 Excel」。
 
-> **运行环境**　主程序与加载库合计 7.18 MiB，需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。日常分析和图像导出无需 Python 或 Qt。生成 OPJU 工程还需本机安装 Origin 并可使用 Windows PowerShell。
+> **运行环境**　主程序与加载库合计 7.33 MiB，需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。日常分析和图像导出无需 Python 或 Qt。生成 OPJU 工程还需本机安装 Origin 并可使用 Windows PowerShell。
+
+## 软件更新
+
+在首页左下角打开「软件更新」，可查看当前版本、手动检查更新或关闭自动检查。默认在启动后检查 GitHub 正式版，每 24 小时最多自动检查一次。分析和绘图可以离线使用，检查更新不会发送实验文件、路径或计算结果。
+
+**从 v0.2.0 或更早版本升级**　先保存项目并关闭程序，暂停已连接的 MCP 服务。[下载 v0.2.1](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) 并解压，将包内的 `EchemSpan.exe` 和 `WebView2Loader.dll` 一起复制到原程序目录，替换同名文件。保留项目和实验数据。重新打开首页，确认「软件更新」显示 v0.2.1。沿用原路径时无需修改快捷方式或 MCP 配置。
+
+**后续升级**　发现新版本后可查看更新说明，选择「稍后提醒」或「跳过此版本」。准备更新时先保存项目，再点「下载并重启」。程序会校验下载包并试运行新版，保留原安装路径和个人设置。更新后请重新连接 MCP 或重启 AI 客户端。
 
 ## AI 接入（MCP）
 
@@ -67,7 +75,9 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 | 全电池 | 循环性能 | 放电比容量、库仑效率双轴图和代表圈曲线 |
 | 全电池 | 倍率性能 | 分阶段容量、倍率恢复和充放电曲线 |
 
-**输入格式**　Tafel 使用 CHI 文本，电池工作区按方法支持新威 NDAX 和蓝电 CEX。长循环 CE 还可读取 CSV 或 XLSX 循环汇总表。汇总表缺少逐点记录，无法用于重建充放电曲线或计算过电位。
+**手动选圈**　半电池逐圈充放电、全电池长循环和倍率性能均显示当前样品的可选正式圈号。应用同一组选圈时，各样品独立跳过缺失或不完整的圈，保留其余曲线、统计和导出。若没有选中的完整配对，半电池保留过电位结果，全电池保留性能主图。
+
+**输入格式**　Tafel 使用 CHI 文本，电池工作区按方法支持新威 NDAX 和蓝电 CEX。遇到旧版报 `unsupported version` 的 NDC 5 文件，可直接在对应工作区选择原始 NDAX，无需解压或转成 Excel。请核对活性物质质量和化成圈数。全电池长循环主图的右轴标为 `Coulombic efficiency (%)`，三条坐标轴的刻度均朝外，默认不显示网格。长循环 CE 还可读取 CSV 或 XLSX 循环汇总表。汇总表缺少逐点记录，无法用于重建充放电曲线或计算过电位。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/AnalysisDark.png">
@@ -97,7 +107,7 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 | :--- | :--- |
 | 比较多个样品 | 在「项目与批量 → 多样品叠图」勾选样品，修改图例和配色。 |
 | 制作论文图 | 打开「经典科研版式与导出」，设置画幅、字号和线宽，导出 PNG、TIFF、SVG 或矢量 PDF。位图默认 600 dpi。 |
-| 在 Origin 中继续编辑 | Tafel 可导出实测与拟合双图。电池工作区选择「Origin · 完整工程与核验表」，生成 OPJU 和 PNG 预览。导出保留 Origin 新建图或所载模板的图页和图层尺寸。 |
+| 在 Origin 中继续编辑 | Tafel 可导出实测与拟合双图。电池工作区选择「Origin · 完整工程与核验表」，生成 OPJU 和 PNG 预览。所有模块的图页和图层都沿用本机 Origin 新建折线图的默认尺寸与比例，导出后可在 Origin 中自行调整。 |
 | 保留分析过程 | 保存 `.esproj` 以保留原始输入、已应用参数和绘图设置。旧版 Tafel 项目可从首页导入 `.tafelproj`。 |
 
 > 论文画布和多样品叠图会沿用当前缩放范围。需要完整曲线时，先点击「重置缩放」。对称电池默认显示完整时长。
@@ -126,6 +136,6 @@ Windows x64　·　中英双语　·　解压即用　·　Tauri + Rust
 
 如软件对研究有帮助，欢迎自愿引用。点击仓库首页的 **Cite this repository** 或查看 [CITATION.cff](CITATION.cff)。
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.2.0) [计算机软件]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
+> hdragon7017-hash (2026). *EchemSpan* (v0.2.1) [计算机软件]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
 
 [商业授权咨询](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry)为公开页面。请只说明一般需求，勿上传实验数据、个人联系方式或保密材料。

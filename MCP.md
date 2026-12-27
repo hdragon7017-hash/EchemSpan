@@ -1,12 +1,14 @@
 # 用 AI Agent 分析电化学数据并导出 Origin 工程
 
-[返回首页](README.md) · [English](MCP.en.md) · [下载 Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip)
+[返回首页](README.md) · [English](MCP.en.md) · [下载 Windows x64 压缩包](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip)
 
-EchemSpan v0.2.0 把工作台的八类分析方法开放给支持 **本机 MCP（Model Context Protocol）** 的 AI Agent。一次配置后，你可以直接提供一个文件或文件夹的绝对路径。Agent 通过工具调用 EchemSpan，计算在本机完成。你可以只看数值，也可以生成可编辑的 Origin 工程（`.opju`）和 PNG 预览。
+EchemSpan v0.2.1 把工作台的八类分析方法开放给支持 **本机 MCP（Model Context Protocol）** 的 AI Agent。一次配置后，你可以直接提供一个文件或文件夹的绝对路径。Agent 通过工具调用 EchemSpan，计算在本机完成。你可以只看数值，也可以生成可编辑的 Origin 工程（`.opju`）和 PNG 预览。
 
 [启用服务](#启用服务) · [Codex](#接入-codex) · [Antigravity](#google-antigravity) · [国内 Agent](#国内-agent-接入) · [其他客户端](#其他-agent-怎么接入) · [合成样例](#第一次试用) · [工具与参数](#工具与参数) · [常见问题](#常见问题)
 
 ## 启用服务
+
+**已接入的用户**　从 v0.2.0 或更早版本升级时，请先停止 EchemSpan 的 MCP 服务，按[升级步骤](README.md#软件更新)替换程序和加载库，再重启 AI 客户端。程序路径未变时，沿用原配置即可。
 
 1. 将 Windows x64 ZIP 完整解压到固定目录，保留同目录的 `EchemSpan.exe` 和 `WebView2Loader.dll`。需要 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。分析和工具调用无需额外安装 Python 或 Node.js。导出 OPJU 和配套 PNG 还需要本机 Origin 和 Windows PowerShell，请先启动一次 Origin 并完成授权。
 2. 双击 `EchemSpan.exe`，进入任意分析工作区，打开 **项目与批量 → AI 接入（MCP）**。选择下表中的一种访问模式。
@@ -249,6 +251,8 @@ opencode mcp add echemspan -- "<EXE_PATH>" --mcp
 | `symmetric_rate` | NDAX / CEX | 对称电池倍率性能。按不同电流阶段比较电压响应和极化变化。 |
 | `full_cycling` | NDAX / CEX | 全电池循环性能。计算比容量需使用活性物质质量 `mass`（mg），文件已有有效值时可省略。可选化成圈数 `formation`、正极面载 `loading`（mg/cm²）和 `cycles`。 |
 | `full_rate` | NDAX / CEX | 全电池倍率性能。核对各阶段容量表现，质量、化成、面载和选圈参数同全电池循环。 |
+
+**指定充放电圈号**　对 `cycle_profiles`、`full_cycling` 和 `full_rate`，可在 `options` 中传入 `"cycles": [1, 2, 5]`。按扣除活化或化成后的正式圈编号填写。逐个查看返回的 `items` 中的 `params.cycles`（实际绘图圈号）、`params.omitted`（跳过的圈号）和 `params.profileRanges`（可绘制的区间，含两端）。若样品仅前两圈完整，第 5 圈会被跳过，前两圈仍可绘图。
 
 省略 `method` 时，程序结合格式、文件与目录名称、工步和记录判断。比如对称电池自动判别至少需要两个可核对的正反向循环，且两侧平台位于零电压两侧。有效电流绝对值的极差超过最大值的 10% 时提示多档电流。缺少名称提示的 NDAX 还需符合等时长、等电流绝对值、无电压截止的正反向循环程序。实验条件不清楚时，请核对返回的 `route`、活化或化成边界及自动拟合区间。
 

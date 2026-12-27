@@ -145,23 +145,28 @@
       }
       if(selection?.start != null && selection.end != null){ctx.fillStyle='rgba(36,107,104,0.22)';ctx.fillRect(Math.min(selection.start,selection.end),T,Math.abs(selection.end-selection.start),ph);}
       ctx.restore();ctx.strokeStyle=ink;ctx.fillStyle=ink;ctx.lineWidth=paper?3:1;if(scene.openSpines){ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,B);ctx.lineTo(R,B);ctx.stroke();}else ctx.strokeRect(L,T,pw,ph);
+      const cycling=scene.route==='full_cycling'&&scene.plotIndex===0;
+      const tick=paper&&!cycling?-8:5;
+      const rt=right?ticks(right[0],right[1],scene.rightTicks,right[0]===initialRight[0]&&right[1]===initialRight[1]):[];
       if(paper){
-        const minor=(ts,map,vertical)=>{
+        const minor=(ts,map,vertical,secondary=false)=>{
           ctx.beginPath();
           for(let i=1;i<ts.length;i++){
             const p=map((ts[i-1][0]+ts[i][0])/2);
-            if(vertical){ctx.moveTo(L,p);ctx.lineTo(L+4,p);}
-            else{ctx.moveTo(p,B);ctx.lineTo(p,B-4);}
+            if(secondary){ctx.moveTo(R,p);ctx.lineTo(R+4,p);}
+            else if(vertical){ctx.moveTo(L,p);ctx.lineTo(L+(cycling?-4:4),p);}
+            else{ctx.moveTo(p,B);ctx.lineTo(p,B+(cycling?4:-4));}
           }
           ctx.stroke();
         };
         minor(xt,mapX,false);minor(yt,mapY,true);
+        if(cycling&&right)minor(rt,v=>mapY(v,1),true,true);
       }
       ctx.textAlign='center';ctx.textBaseline='top';
-      for(const [v,label] of xt){const x=mapX(v);if(x<L-.1||x>R+.1)continue;ctx.beginPath();ctx.moveTo(x,B);ctx.lineTo(x,B+(paper?-8:5));ctx.stroke();ctx.fillText(String(label),x,B+7);}
+      for(const [v,label] of xt){const x=mapX(v);if(x<L-.1||x>R+.1)continue;ctx.beginPath();ctx.moveTo(x,B);ctx.lineTo(x,B+tick);ctx.stroke();ctx.fillText(String(label),x,B+7);}
       ctx.textAlign='right';ctx.textBaseline='middle';
-      for(const [v,label] of yt){const y=mapY(v);if(y<T-.1||y>B+.1)continue;ctx.beginPath();ctx.moveTo(L+(paper?8:-5),y);ctx.lineTo(L,y);ctx.stroke();ctx.fillText(String(label),L-8,y,scene.paperInches?Math.max(6,L-2*fontSize-12):scene.adaptiveType?L-36:undefined);}
-      if(right){ctx.textAlign='left';for(const [v,label] of ticks(right[0],right[1],scene.rightTicks,right[0]===initialRight[0]&&right[1]===initialRight[1])){const y=mapY(v,1);if(y<T-.1||y>B+.1)continue;ctx.beginPath();ctx.moveTo(R,y);ctx.lineTo(R+(paper?-8:5),y);ctx.stroke();ctx.fillText(String(label),R+8,y,scene.paperInches?Math.max(6,width-R-2*fontSize-12):scene.adaptiveType?48:undefined);}}
+      for(const [v,label] of yt){const y=mapY(v);if(y<T-.1||y>B+.1)continue;ctx.beginPath();ctx.moveTo(L-tick,y);ctx.lineTo(L,y);ctx.stroke();ctx.fillText(String(label),L-8,y,scene.paperInches?Math.max(6,L-2*fontSize-12):scene.adaptiveType?L-36:undefined);}
+      if(right){ctx.textAlign='left';for(const [v,label] of rt){const y=mapY(v,1);if(y<T-.1||y>B+.1)continue;ctx.beginPath();ctx.moveTo(R,y);ctx.lineTo(R+tick,y);ctx.stroke();ctx.fillText(String(label),R+8,y,scene.paperInches?Math.max(6,width-R-2*fontSize-12):scene.adaptiveType?48:undefined);}}
       ctx.save();
       if(paper)ctx.font='bold '+(1.4*fontSize)+(scene.serif?'px "Times New Roman",serif':'px sans-serif');
       ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(scene.xlabel||'',(L+R)/2,height-2,paper||scene.paperInches?pw:undefined);

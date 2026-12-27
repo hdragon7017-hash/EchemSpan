@@ -1,7 +1,13 @@
-//! Shared split-NDC reader. The desktop owns program XML, units presented
+//! Shared single-stream and split-NDC reader. The desktop owns program XML, units presented
 //! to the user and localized diagnostics. Never send a partial frame.
 use crate::analysis::{f32at, i32at, median, read_entry};
 use std::{fs::File, io::Write, path::Path};
+
+mod v5;
+
+fn known_status(status: u8) -> bool {
+    matches!(status, 1..=5 | 7..=10 | 13 | 16 | 17 | 19..=22 | 26 | 27)
+}
 
 #[derive(Clone, Copy)]
 struct Layout {
@@ -290,6 +296,12 @@ pub(crate) fn decode(path: &Path) -> Result<(Vec<Point>, Vec<Program>), String> 
     let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
     validate_entry_count(zip.len())?;
     let data = read_entry(&mut zip, "data.ndc")?;
+    if data.get(2) == Some(&5) {
+        if zip.file_names().any(|name| matches!(name, "data_step.ndc" | "data_runInfo.ndc")) {
+            return Err("Mixed single-stream and split NDC files / NDC 数据布局混用".into());
+        }
+        return v5::decode(&data);
+    }
     let layout = Layout::new(*data.get(2).ok_or("missing header")?)?;
     let info = read_entry(&mut zip, "data_step.ndc")?;
     let mut programs = Vec::new();
@@ -299,7 +311,7 @@ pub(crate) fn decode(path: &Path) -> Result<(Vec<Point>, Vec<Program>), String> 
         }
         if i32at(row, 0) < 0
             || i32at(row, 4) <= 0
-            || !matches!(row[24],1..=5|7..=10|13|16|17|19..=22|26|27)
+            || !known_status(row[24])
         {
             return Err("invalid program".into());
         }

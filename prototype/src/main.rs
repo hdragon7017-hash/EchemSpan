@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod offline;
+mod update;
 mod privacy;
 mod source;
 mod safe_output;

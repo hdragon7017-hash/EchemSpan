@@ -191,7 +191,6 @@ pub(crate) fn prepare_plot(scene: &mut Value, dir: &Path, i: usize) -> Result<Va
     // Preserve only the bounded publication-specific layout metadata.
     // The generic scene preparer intentionally strips unknown properties.
     let route = scene["route"].as_str().unwrap_or("");
-    let symmetric = matches!(route, "symmetric_cycle" | "symmetric_rate");
     let plot_index = scene["plotIndex"].as_u64().unwrap_or(0);
     let page_name = match route {
         "aurbach" => "Aurbach CE",
@@ -233,7 +232,6 @@ pub(crate) fn prepare_plot(scene: &mut Value, dir: &Path, i: usize) -> Result<Va
         Value::Null
     };
     let tafel = route == "tafel";
-    let wide = symmetric || route == "long_ce" || (route == "full_cycling" && plot_index == 0);
     let mut request = crate::origin::prepare(scene, dir)?;
     if full {
         let template: &[u8] = if plot_index == 0 {
@@ -246,7 +244,6 @@ pub(crate) fn prepare_plot(scene: &mut Value, dir: &Path, i: usize) -> Result<Va
         request["fullCell"] =
             json!({"rate":rate,"profile":plot_index==1,"details":annotations_full});
     }
-    request["wide"] = json!(wide);
     request["tafel"] = json!(tafel);
     request["pageName"] = json!(page_name);
     if let Some(v) = annotations {

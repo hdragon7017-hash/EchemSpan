@@ -614,6 +614,15 @@ pub fn examine(
                             params.insert(key.into(), value.clone());
                         }
                     }
+                    if matches!(route, "full_cycling" | "full_rate" | "cycle_profiles")
+                        && explicit.get("cycles").is_some()
+                    {
+                        for key in ["cycles", "omitted", "profileRanges"] {
+                            if let Some(value) = values.get(key) {
+                                params.insert(key.into(), value.clone());
+                            }
+                        }
+                    }
                 }
                 out["params"] = Value::Object(params);
                 if !inspect {

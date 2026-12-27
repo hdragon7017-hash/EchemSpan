@@ -25,6 +25,8 @@
 .lab .status{margin-top:10px}
 .lab form{margin-top:19px;display:grid;gap:13px;border-top:1px solid var(--line);padding-top:18px}
 .lab form>.format:first-child{margin:0;border:0;padding:0}
+.lab .profile-hint{max-height:8em;overflow:auto;user-select:text;font-variant-numeric:tabular-nums}
+.lab .profile-hint>span{display:block;color:var(--ink);font-weight:500}
 .lab label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
 .lab label input,.lab select{width:100%;border-color:var(--field);color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;padding:7px 10px}
 .lab .bar select{width:auto}

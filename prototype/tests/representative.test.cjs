@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {pick,select}=require('../ui/representative.js');
+const {pick,select,forExport}=require('../ui/representative.js');
 function item(numbers,options={}){
  const series=numbers.flatMap(n=>[{cycle:n,x:[0,1],y:[0,1],label:'Charge',color:'#000000'},{cycle:n,x:[0,2],y:[0,-1],label:'Discharge',color:'#000000'}]);
  return {path:'sample.ndax',applied:{from:options.from??1,diameter:12},data:{plots:[{xlabel:'capacity',series},{title:'Other',series:[]}],tables:[{headers:['Cycle','ID','CE (%)'],rows:numbers.map(n=>[n,n,99])},{title:'other',rows:[]}],metrics:[['Decline onset',options.onset??null,'']]}};
@@ -42,4 +42,22 @@ test('rapid zero corrects onset before selecting representative cycles',()=>{
  assert.deepEqual(select(early,'').applied.cycles,[1,2]);
  const late=item([1,2,3,4,5,6]);late.data.tables[0].rows.forEach((r,i)=>r[2]=[99,99,99,99,99,0][i]);late.data.metrics[0][1]=3;
  assert.deepEqual(select(late,'').applied.cycles,[1,2,3]);
+});
+test('manual Origin picks resolve against the source, including cycles omitted from the preview',async()=>{
+ const source=item([1]);source.applied.cycles=[1];source.data.revision='saved';
+ const before=structuredClone(source);
+ const invoke=async(command,{route,options})=>{
+   assert.equal(command,'workspace_analyze');assert.equal(route,'cycle_profiles');
+   const cycles=options.cycles.filter(n=>n<=3),omitted=options.cycles.filter(n=>n>3);
+   return Buffer.from(JSON.stringify({...item(cycles).data,revision:'saved',params:{cycles,omitted}}));
+ };
+ const mixed=await forExport(source,'30, 2',invoke,true);
+ assert.deepEqual(mixed.data.plots[0].series.map(s=>s.label),['2nd','']);
+ assert.deepEqual(mixed.applied.cycles,[2,30]);
+ assert.deepEqual(mixed.data.params.omitted,[30]);
+ const none=await forExport(source,'30',invoke,false);
+ assert.deepEqual(none.data.plots[0].series,[]);
+ assert.deepEqual(none.data.params.omitted,[30]);
+ await assert.rejects(forExport(source,'1',async()=>Buffer.from('{"revision":"changed"}'),false),/Source changed/);
+ assert.deepEqual(source,before);
 });

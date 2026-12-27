@@ -6,29 +6,23 @@
 
 - Python 测试：`python -m unittest discover -s tests`。
 - 前端测试：`node --test prototype/tests/*.test.cjs`。
+- 运行 `python validation/check_profile_selection.py dist/EchemSpan.exe`，使用合成 NDAX 验证全电池长循环、倍率和半电池逐圈充放电的混合选圈、全部跳过、区间限制及原始数值。用 `--workspace-probe` 验证这些工作区时，`layoutCheck.profileSelection` 表示选圈提示和全部跳过后的可用图页均通过核对。
 - 原生工作区与 Python 对照：`python validation/check_native_workspaces.py ROUTE FILE [FILE ...]`。`ROUTE` 可为 `tafel`、`half`、`ace`、`profiles`、`full_cycling`、`full_rate` 或 `symmetric`。测试前需构建原生引擎并准备对应格式的合成输入；倍率与循环类型由参数显式选择。
 - Windows x64 构建与测试：从 `prototype` 目录运行 `cargo test --release --locked` 和 `cargo build --release --locked`。构建计算库可从项目根目录运行 `./prototype/build-compute.ps1`。
 - Origin 导出检查需要已安装的 Origin 和相应环境；参见 `validation/check_origin_workflow.py` 的参数。应在临时目录使用合成数据，检查保存、只读重开及曲线坐标。
 
 检查结果取决于输入、依赖与系统环境。记录复现结果时应注明版本、输入来源、命令及未覆盖的路径，避免披露私人数据。
 
-## v0.2.0 MCP 本地验证
+## v0.2.1 本地验证
 
-2026-12-27 的 Windows x64 路径访问更新通过 Rust 65 项、前端 104 项、Python 212 项和发布隐私 10 项测试。解压后的程序通过摘要校验、官方 TypeScript SDK 连接和 MCP 交互测试，覆盖旧配置的目录限制、临时撤销访问、文件参数优先级、缺参提示、链接拒绝及原始文件保护。
+Windows x64 正式构建通过 Rust 81 项常规测试、1 项单独运行的原生更新测试、前端 119 项、Python 212 项及发布隐私 11 项测试。标准与经典布局的 8 个入口自检通过。主程序和加载库共 7,685,232 字节，摘要见 [distribution.json](distribution.json)。
 
-本机 Codex 新建临时会话，仅提交原授权目录外的中文合成 Tafel 文件路径。分析及导出都从文件读取面积 1.13 cm²，交换电流密度为 0.7293781070910782 mA/cm²。工程和 PNG 位于源文件旁的 `EchemSpan导出` 目录。Origin 重开核对了 1,001 个测量点和两支各 76 个拟合观测点。另通过 MCP 生成并重开 5 份工程，覆盖 Tafel、全电池循环、对称电池、重名保护和跨子目录分组。
+- **桌面更新**　使用隔离目录验证候选程序自检、正在运行的程序替换、重启确认与失败回滚。使用本地候选文件模拟升级。v0.2.0 及更早版本需手动升级一次，详见[更新说明](../releases/v0.2.1.md)。
+- **新威 NDC 5**　运行 `python validation/check_ndc5.py dist/EchemSpan.exe`，用合成 NDAX 检查单表跨页读取、多量程换算、放电先行的循环配对、末次充电未完成时的容量和效率、选圈及异常量程拒绝。
+- **选圈与分析**　使用合成数据核对全电池循环、全电池倍率和半电池逐圈充放电的混合选圈、全部跳过和原始数值。合成精度检查及 MCP stdio 测试通过，覆盖按请求路径访问、限定目录、撤销授权、链接拒绝、缺少参数、文件元数据和原文件保护。
+- **Origin**　通过 MCP 导出八类单样品工程和一份双样品对称电池工程，共 9 份 OPJU 和 9 份 PNG。使用本机 Origin 只读重开，核对 21 张可编辑图的曲线、样式与默认图页和图层尺寸，检查 743 个指定审核表数值。Tafel 另核对 1,001 个实测点及两支各 76 个拟合观测点。全电池充放电图的上、右边框无刻度，主次网格关闭，长循环性能主图右轴为 `Coulombic efficiency (%)`，三条坐标轴的刻度均朝外，默认无网格。仅传入文件夹路径的批量导出及同名文件保护通过。
 
-2026-12-26 的同版本初次构建另通过 Origin 样式验证器 3 项。新旧项目及异常输入 9 例、合成数值精度、原生 Excel、汇总表导入、离线策略及程序摘要核对通过。标准与经典布局的八个入口及中英文设置面板自检通过。用官方 TypeScript SDK 1.32.3 从解压后的 ZIP 启动本地服务，列出四个工具并分析合成 Tafel 文件，交换电流密度为 0.7293781070910782 mA/cm²（面积 1.13 cm²）。SDK 仅用于测试。
-
-尺寸调整前，本机 Origin 对八类单样品工程和一份双样品对称电池工程全部只读重开通过，共 9 份 OPJU、9 份 PNG、21 张可编辑图。核对 Tafel 的 1,001 个测量点、两支各 76 个拟合观测点、其余工程各图的曲线坐标、样式以及 743 个指定审核表数值。双样品测试只传入一个中文文件夹路径，自动选择方法；预置的同名 OPJU 和 PNG 都保持原内容。测试输入为合成数据，不代表任意真实仪器程序均可自动判别。
-
-使用本机 Codex 0.180.0-alpha.5.1 新建临时会话，按用户级配置连接 v0.2.0。服务发现和工具清单返回新版协议要求的缓存字段，四个工具均可调用。用独立授权目录验证越界拒绝、Tafel 缺少面积时暂停导出、只传中文目录自动分析并批量导出两份合成对称电池样品。每份 6 h、3 个循环。Origin 只读重开该工程后，6 张可编辑图和 8 个审核数值核对通过。
-
-本次尺寸调整后，使用合成数据通过 MCP 导出 7 份单样品工程和 1 份双样品对称电池工程，覆盖 8 类分析。Origin 只读重开后，19 张图的图页宽高、比例锁定状态、图层单位、位置和宽高均与本机新建图或相应模板一致。曲线坐标、样式及 739 个指定审核表数值核验通过。对称电池双样品全时长预览在本机为 2400 × 1837。另核对桌面快捷导出、完整工程与经典布局。长循环及全电池预览中的横轴标题下缘有裁切，原有标题位置与字号保留。
-
-在隔离的本地配置中检查中英文教程的 TOML 和 JSON 示例。用两份教程中的同一套参数调用 `analyze_data`，针对仓库 `validation/batch-fixtures/group-a/sample.txt` 核对缺少面积的提示和补充面积后的结果。指定面积 1.13 cm²，交换电流密度为 0.7293781070910782 mA/cm²。客户端联调覆盖 Codex 和 MCP TypeScript SDK。其他客户端的步骤依据各自文档整理，未逐一实机验证。
-
-程序与加载库共 7,527,536 字节。解压启动、ZIP 的六个文件及二进制摘要比对通过。[发行包校验值](../releases/v0.2.0.md)。
+上述用例均使用合成数据，未覆盖每种仪器程序或每个 AI 客户端。正式 ZIP 的 SHA-256 随 [GitHub Release](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.1) 发布。
 
 在项目根目录使用同一候选程序和同目录的加载库。MCP 验证通过子进程的临时用户目录隔离授权，使用合成数据。运行 Origin 自动化前先确认没有用户正在使用的 Origin 实例。
 
@@ -87,11 +81,23 @@ v0.1.3 在桌面端默认启用启动清理。进入首页侧栏或工作区「�
 node --test prototype/tests/origin-style.test.cjs
 python validation/check_test_origin.py
 python validation/check_origin_style.py dist/EchemSpan.exe --mode quick
+python validation/check_origin_style.py dist/EchemSpan.exe --mode quick --plot-index 1 --routes full_cycling full_rate
 python validation/check_origin_style.py dist/EchemSpan.exe --mode full
 python validation/check_origin_style.py dist/EchemSpan.exe --mode full --classic-layout --routes aurbach full_cycling full_rate
 ```
 
-快捷图和完整工程分别生成 OPJU 与 PNG。脚本通过 Origin 只读重开，检查工作表 XY、图层、坐标标题、刻度、颜色、线宽和点型。完整工程还核对审计表及 Tafel 的实测值、拟合段、外推段和交点。图例与曲线的遮挡情况需要结合预览检查。全电池双轴图使用模板原有留白，Tafel 保留拟合观测点的独立样式。用户显式设置的线宽、点半径和颜色优先于默认值。
+快捷图和完整工程分别生成 OPJU 与 PNG。脚本通过 Origin 只读重开，检查工作表 XY、图层、坐标标题、刻度、颜色、线宽和点型。尺寸参照由本机 Origin 新建的 Line 图提供，双轴图按相同方式添加关联的第二图层。全电池充放电图还要核实四边框完整，左、下轴保留刻度，上、右轴没有主次刻度，X 和 Y 方向的网格均关闭。完整工程还核对审计表及 Tafel 的实测值、拟合段、外推段和交点。图例与曲线的遮挡情况需要结合预览检查。用户显式设置的线宽、点半径和颜色优先于默认值。
+
+## 桌面软件更新
+
+在 Windows 上运行 `node --test prototype/tests/updates.test.cjs` 和 `cargo test --manifest-path prototype/Cargo.toml --release --locked update::`，核对版本比较、重复资产、网络失败后的检查间隔、偏好持久化、无效 ZIP、安装锁与回滚。更新界面自检在隔离目录中读写偏好，不连接 GitHub。使用已构建的本地候选程序运行以下额外测试，复核 Windows 正在运行的程序替换、隐藏启动和拒绝启动后的回滚。
+
+```powershell
+$env:ECHEMSPAN_TEST_EXE = (Resolve-Path -LiteralPath 'dist/EchemSpan.exe').Path
+cargo test --manifest-path prototype/Cargo.toml --release --locked native_candidate_and_restart_rollback -- --ignored
+```
+
+正式版使用严格递增的 `vX.Y.Z` 标签，`prototype/Cargo.toml`、Cargo 锁文件及 Tauri 版本应相同。发布流程会将已有的 `releases/vX.Y.Z.md` 作为版本说明，保留 ZIP 校验值。检查新版附件 `EchemSpan-vX.Y.Z-Windows-x64.zip` 在 GitHub API 中的状态为 `uploaded`，且 `digest` 是与审核包一致的 SHA-256。应用仅接受六个约定文件及当前受信的加载库，变更运行库时需提供手动升级说明。
 
 ## 发布前隐私检查
 

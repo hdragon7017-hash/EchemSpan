@@ -43,9 +43,8 @@ def export(exe, payload, target, ok=True):
 
 
 def check_book(op, path, payload):
-    from check_origin_style import graph_geometry
-    assert op.open(str(ROOT / 'templates/TafelOrigin.opju'), readonly=True)
-    defaults = {name: graph_geometry(op, op.find_graph(name)) for name in ('TafelMeasured', 'TafelFit')}
+    from check_origin_style import graph_geometry, reference_geometry
+    default = reference_geometry(op, 'tafel', {})
     assert op.open(str(path), readonly=True)
     original = np.array(payload['measured'])
     potential, current, log = original.T
@@ -93,7 +92,7 @@ def check_book(op, path, payload):
     assert results.to_list(2)[1:4] == ['cm^2', 'V', 'mA/cm^2']
     for page in [measured, fitted]:
         geometry = graph_geometry(op, page)
-        assert geometry == defaults[page.name], (page.name, geometry, defaults[page.name])
+        assert geometry == default, (page.name, geometry, default)
         layer = page[0]
         page.activate()
         layer.activate()

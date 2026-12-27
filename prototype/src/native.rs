@@ -13,6 +13,7 @@ pub fn dispatch(args: &[OsString]) -> bool {
     if matches!(
         flag,
         "--native-home"
+            | "--restart-after-update"
             | "--classic"
             | "--classic-probe"
             | "--native-home-probe"

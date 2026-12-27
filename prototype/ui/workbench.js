@@ -80,6 +80,7 @@
     });
     const config = unpack(await invoke('desktop_data'));
     nativeHome=!!config.native;
+    const updates=nativeHome&&!config.standalone?window.EchemUpdates.create(invoke):null;
     if(nativeHome)localize(config,localStorage.getItem('echemspan.language')==='en');
     document.documentElement.lang = config.en ? 'en' : 'zh-CN';
     if(config.standalone){
@@ -214,6 +215,12 @@
         const additional=NativeLab.records(config.en);
         const display={...config,records:[...config.records,...additional],count:config.count+additional.length};
         window.mountHome(root,display,send);
+        if(updates){
+          const button=document.createElement('button');
+          button.type='button';button.className='side-item';button.dataset.action='updates';
+          root.querySelector('.side-bottom').prepend(button);
+          updates.mount(button,config.en);
+        }
         document.documentElement.lang=config.en?'en':'zh-CN';
         if(action==='home')return;
         const nav=root.querySelectorAll('nav button');
@@ -275,6 +282,7 @@
     }
     const probe = await invoke('desktop_ready',{title:'EchemSpan  ·  '+config.title});
     if (!probe) {
+      if(updates&&!config.series)updates.start();
       if(nativeHome&&config.paths?.length)await probeImport(config.paths);
       return;
     }
@@ -312,6 +320,21 @@
         root.querySelector('.bar button').click();
       }
       if(nativeHome){
+        const originalTheme=document.documentElement.dataset.theme;
+        for(const theme of ['light','dark'])for(const english of [false,true]){
+          document.documentElement.dataset.theme=theme;
+          const updatePanel=updates.open(english);
+          await updatePanel.updateReady;
+          if(!updatePanel.open||updatePanel.scrollWidth>updatePanel.clientWidth+1||
+            updatePanel.querySelector('input').disabled)throw Error('Update settings unavailable');
+          updatePanel.close();
+        }
+        if(originalTheme==null)delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme=originalTheme;
+        // Self-test settings use the temporary probe profile. Never call GitHub.
+        const paused=await invoke('update_preference',{action:'disable'});
+        const resumed=await invoke('update_preference',{action:'enable'});
+        if(paused.enabled||!resumed.enabled||resumed.lastCheck!==null)throw Error('Update preferences failed');
         root.querySelector('[data-action="language"]').click();
         root.querySelector('[data-action="language"]').click();
         for(const english of [false,true]){
@@ -333,7 +356,7 @@
         if(!privacyState.enabled||disabled.enabled||cleared.enabled||cleared.removed!==0||
           cleared.skipped!==0||!restored.enabled)throw Error('Privacy cleanup test failed');
         root.querySelector('[data-action="help"]').click();
-        const help=document.querySelector('dialog.lab-options');
+        const help=document.querySelector('dialog.lab-options[open]');
         if(!help||help.querySelectorAll('details').length!==6)throw Error('Missing guide');
         help.close();
         root.querySelector('[data-action="templates"]').click();

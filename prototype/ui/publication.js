@@ -116,7 +116,7 @@
     if(!Object.hasOwn(layouts,route))throw Error('Unknown layout / 未知布局');
     const d=el('dialog',null,'publication-dialog'),head=el('header'),body=el('div',null,'pub-body'),side=el('div',null,'pub-side'),view=el('div',null,'pub-view'),status=el('div','','pub-status');
     head.append(el('h2',t('经典论文图：','Classic figure: ')+t(...layouts[route])),button(t('关闭','Close'),()=>d.close()));
-    const sample=el('select'),items=state?.items||[];items.forEach((item,i)=>{if((!item.error||item.data?.params?.preview)&&item.data?.plots?.[tab]){const o=el('option',item.metadata?.sample_name||(item.path||('Sample '+(i+1))).split(/[\\/]/).pop());o.value=String(i);sample.append(o);}});
+    const sample=el('select'),items=state?.items||[];items.forEach((item,i)=>{if((!item.error||item.data?.params?.preview)&&item.data?.plots?.[tab]?.series.length){const o=el('option',item.metadata?.sample_name||(item.path||('Sample '+(i+1))).split(/[\\/]/).pop());o.value=String(i);sample.append(o);}});
     if(items[state?.active]?.data?.plots?.[tab])sample.value=String(state.active);
     const field=(caption,control)=>{const l=el('label',caption);l.append(control);side.append(l);};field(t('样品','Sample'),sample);
     const mode=el('select');for(const [v,zh,eng] of [['both','原始与拟合','Raw and fits'],['raw','原始数据','Raw'],['fit','拟合与交点','Fits and intersection']]){const o=el('option',t(zh,eng));o.value=v;mode.append(o);}if(route==='tafel')field(t('曲线','Curves'),mode);

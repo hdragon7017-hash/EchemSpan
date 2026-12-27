@@ -70,6 +70,23 @@
     const plots=item.data.plots.slice();plots[0]={...plot,series};
     return {...item,applied:{...item.applied,cycles:chosen.slice()},data:{...item.data,plots}};
   }
-  root.Representative={pick,select};if(typeof module!=='undefined')module.exports=root.Representative;
+  // Export may request a cycle that was not part of the current preview.
+  // Resolve it against the same source and range, without changing the workspace.
+  async function forExport(item,selection,invoke,en){
+    const requested=parse(selection);
+    if(!requested&&!item.applied?.cycles)return select(item,'');
+    const options={...item.applied};
+    if(requested)options.cycles=requested;
+    else delete options.cycles;
+    const bytes=await invoke('workspace_analyze',{path:item.path,route:'cycle_profiles',options,en});
+    const data=JSON.parse(new TextDecoder().decode(bytes));
+    if(data.revision!==item.data.revision)error('Source changed. Reimport before export / 数据源已变化，请重新导入');
+    const source={...item,applied:options,data};
+    if(!requested)return select(source,'');
+    if(!data.params.cycles.length)return source;
+    const styled=select(source,data.params.cycles.join(','));
+    return {...styled,applied:options};
+  }
+  root.Representative={pick,select,forExport};if(typeof module!=='undefined')module.exports=root.Representative;
 })(typeof window==='undefined'?globalThis:window);
 

@@ -22,6 +22,7 @@ try {
     $o=New-Object -ComObject Origin.Application
     if (-not $o.NewProject()) {throw 'Could not create project'}
     $allCounts=@();$graphIndex=0
+    $nativeGeometry=$null
     foreach ($request in $inputRequest.plots) {
     $scene = $request.scene
     $dir=[string]$request.dir
@@ -36,6 +37,7 @@ try {
     if ($size -lt 10 -or $size -gt 24) {throw 'Invalid font size'}
     $titleSize=if ($scene.publication) {[math]::Round(1.4*$size)} else {$size}
     $tpl=if ($request.template) {[IO.Path]::Combine($dir,'Graph.otpu')} else {'line'}
+    if ($request.template -and -not $nativeGeometry) {$nativeGeometry=Get-ESNativeGeometry}
     $book = $o.CreatePage(2,$bookName,'origin',524290)
     $graph = $o.CreatePage(3,$graphName,$tpl,524290)
     if ($book -ne $bookName -or $graph -ne $graphName) {throw 'Origin page creation failed'}
@@ -47,7 +49,8 @@ try {
     $w.Parent.LongName=$pageName+' - data'
     $first.Parent.LongName=$pageName
     $full=$request.fullCell
-    $layout=if ($request.wide) {$esStyle.layouts.wide} else {$esStyle.layouts.standard}
+    $cycling=$full -and -not $full.rate -and -not $full.profile
+    if ($request.template) {Set-ESTemplateGeometry $graphName $nativeGeometry}
     if (-not $dual) {Show-ESOppositeAxes $first}
     if ($request.template) {
         $shapes=Labels $first
@@ -157,7 +160,7 @@ try {
             $dy=if ($side) {Numeric $request.dr} else {Numeric $request.dy}
             $cmd+="layer.x.inc=$(Numeric $request.dx);layer.y.inc=$dy;"
         }
-        $grid=[int]($scene.grid -and -not $side)
+        $grid=[int]($scene.grid -and -not $side -and -not $full.profile)
         $axes=if ($side) {'y2'} else {'x','y'}
         foreach ($k in $axes) {
             $cmd+="layer.$k.majorGrid.show=$grid;layer.$k.grid.show=$grid;layer.$k.label.fsize=$size;"
@@ -172,7 +175,20 @@ try {
             [void]$shapes[$k].SetNumProp('fsize',$titleSize)
             if ($esStyle.font) {[void]$l.Execute("$k.font=font(Times New Roman);")}
         }
-        Set-ESAxes $l $layout $side $dual
+        Set-ESAxes $l $esStyle.layouts.standard $side $dual
+        if ($cycling) {
+            # The linked right layer has its own inward tick default. Set both
+            # major and minor ticks outward on the three visible scales.
+            $cmd=if ($side) {'layer.y2.ticks=10;'} else {'layer.x.ticks=10;layer.y.ticks=10;layer.x2.ticks=0;layer.y2.ticks=0;'}
+            if (-not $scene.grid -or $side) {
+                $cmd+='layer.x.grid.show=0;layer.y.grid.show=0;layer.x2.grid.show=0;layer.y2.grid.show=0;'
+            }
+            if ($l.Execute($cmd) -ne 1) {throw 'Origin cycling axis styling failed'}
+        }
+        if ($full.profile -and -not $dual) {
+            # Keep the box and both primary scales. Zero disables major and minor ticks.
+            if ($l.Execute('layer.x2.ticks=0;layer.y2.ticks=0;') -ne 1) {throw 'Origin profile axis styling failed'}
+        }
         # The full-cell template labels efficiency on the right axis. A second
         # auto-generated key at the bottom would cover the loading conditions.
         if ($side -and $full -and $full.details -and -not $full.profile) {

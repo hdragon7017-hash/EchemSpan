@@ -25,6 +25,35 @@ const item={path:'X.ndax',data:{revision:'123',plots:[p],tables:[{rows:[[1,6,1,2
 const audit={records:[[null,5,1,2,3,4,.4,.3,75,1],[1,6,3,4,5,6,.48,.4752,99,1.01],[2,7,5,6,5,6,.48,.4704,98,1.01],[4,9,7,8,5,6,.48,0,0,1.01]],area:1,programCurrent:1,programCapacity:.5};
 const invoke=async()=>Buffer.from(JSON.stringify({...item.data,audit}));
 const scene=(plot,route,plotIndex)=>({...plot,route,plotIndex,width:1120,height:650,limits:[0,5,-5,110]});
+test('full-cell workspaces audit skipped requests without inventing raw records or empty plots',async()=>{
+  const records=[[1,4,1,1,100,2,11,12],[2,5,1,null,null,2,13,14]];
+  for(const route of ['full_cycling','full_rate'])for(const [cycles,omitted] of [[[1],[2,30]],[[],[30]]]){
+    const data={revision:'v',params:{cycles,omitted,mass:10,formation:3},
+      plots:[{series:[{x:[1],y:[100],label:'capacity'}]}],metrics:[],tables:[]};
+    if(cycles.length)data.plots.push({series:[{x:[0,1],y:[3,4],label:'Cycle 1'},{x:[0,1],y:[4,3],label:''}]});
+    const item={path:'cell.ndax',data,applied:{cycles:[...cycles,...omitted]}};
+    const book=await build({route,entries:[{item}],scene,
+      invoke:async()=>Buffer.from(JSON.stringify({...data,audit:{records}}))});
+    assert.equal(book.plots.length,cycles.length+1);
+    const [raw,audit]=book.samples[0].audit;
+    assert.equal(raw.rows.length,2);
+    assert.deepEqual(audit.rows.map(row=>row[3]),[...cycles,...omitted]);
+    assert.deepEqual(audit.rows.at(-1).slice(3),[30,null,null,null,null,30]);
+    if(cycles.length)assert.deepEqual(audit.rows[1].slice(3),[2,5,2,13,14,2]);
+  }
+});
+test('empty half-cell selection exports overpotentials and records the skipped request',async()=>{
+  const data={revision:'v',params:{activation:0,cycles:[],omitted:[30]},
+    plots:[{series:[]},{series:[{x:[1,2],y:[5,6],label:'Plating'}]}],
+    metrics:[],tables:[{rows:[[1,6,3,4,1,1,99,'']]},{rows:[['Formal',1,6,5,1,2,3,4,'']]}]};
+  const sample={path:'profiles.ndax',data,applied:{cycles:[30]}};
+  const book=await build({route:'cycle_profiles',entries:[{item:sample}],scene,
+    invoke:async()=>Buffer.from(JSON.stringify({...data,audit:{...audit,raw:[]}}))});
+  assert.deepEqual(book.plots.map(p=>p.plotIndex),[1]);
+  const sheets=book.samples[0].audit;
+  assert.ok(!sheets.some(s=>s.title==='BranchData'));
+  assert.deepEqual(sheets.find(s=>s.title==='Metadata').rows.at(-1),['Skipped formal cycles','30','cycles']);
+});
 test('CE journal and full graph keep gaps, program targets, pre-activation audit and explicit start',async()=>{
   const book=await build({entries:[{item,first:2,cutoff:3}],route:'long_ce',invoke,scene});
   assert.deepEqual(book.plots.map(g=>g.series[0].x),[[2],[1,2,4]]);

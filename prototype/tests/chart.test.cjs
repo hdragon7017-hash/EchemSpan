@@ -22,6 +22,19 @@ function fixture(){
   return {canvas,scene,calls,listeners};
 }
 
+test('full-cell cycling uses outward bottom, left and right ticks in both views',()=>{
+  for(const publication of [false,true]){
+    const f=fixture();
+    Object.assign(f.scene,{route:'full_cycling',plotIndex:0,publication,grid:false,
+      rightLabel:'Coulombic efficiency (%)',rightTicks:[[0,'0'],[40,'40']]});
+    chart.mount(f.canvas,f.scene);
+    const has=(method,x,y)=>f.calls.some(c=>c[0]===method&&c[1]===x&&c[2]===y);
+    assert.ok(has('lineTo',20,85)&&has('moveTo',15,80)&&has('lineTo',185,80));
+    if(publication)assert.ok(has('lineTo',100,84)&&has('lineTo',16,45)&&has('lineTo',184,45));
+    assert.ok(f.calls.some(c=>c[0]==='fillText'&&c[1]===f.scene.rightLabel));
+  }
+});
+
 test('keeps NaN gaps and nonmonotone source order',()=>{
   const f=fixture();chart.mount(f.canvas,f.scene);
   assert.ok(f.calls.some(c=>c[0]==='lineTo'&&c[1]===100&&c[2]===10));

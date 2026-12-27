@@ -47,15 +47,8 @@ def graph_geometry(op, graph):
 
 
 def reference_geometry(op, route, scene):
-    """Take a fresh reference on this machine, before plotting any data."""
-    index = scene.get('plotIndex', 0)
-    templates = {'aurbach': ['AurbachCE'], 'long_ce': ['LongCycleCE'],
-                 'cycle_profiles': ['CycleProfiles'],
-                 'full_cycling': ['LongCycleCE', 'CycleProfiles'],
-                 'full_rate': ['LongCycleCE', 'CycleProfiles']}
-    choices = templates.get(route, [])
-    template = str(ROOT / 'templates' / (choices[index] + '.otpu')) if index < len(choices) else 'line'
-    graph = op.new_graph(template=template)
+    """Use this Origin installation's native line graph geometry."""
+    graph = op.new_graph(template='line')
     try:
         if scene.get('rightLimits'):
             graph.add_layer(2)
@@ -80,6 +73,13 @@ def assert_style(op, graph, scene, route):
     for side, layer in enumerate(graph):
         layer.activate()
         axes = ('y2',) if side else ('x', 'y')
+        if route == 'full_cycling' and scene.get('plotIndex', 0) == 0:
+            assert scene['rightLabel'] == 'Coulombic efficiency (%)'
+            assert not scene.get('grid'), 'unexpected full-cell cycling grid'
+            for axis in axes:
+                assert op.lt_float(f'layer.{axis}.ticks') == 10, (route, side, axis, 'outward ticks')
+            for axis in ('x', 'y', 'x2', 'y2'):
+                assert op.lt_float(f'layer.{axis}.grid.show') == 0, (route, side, axis, 'grid')
         for axis in axes:
             for suffix, value in [('thickness', STYLE['frame_pt']), ('label.pt', STYLE['tick_pt']),
                                   ('label.bold', 1), ('label.font', font),
@@ -110,9 +110,16 @@ def assert_style(op, graph, scene, route):
                 assert abs(actual-500*line.get('width', 3)) < .1, (route, side, i, actual, line.get('width'))
     left.activate()
     assert abs(op.lt_float('layer.x2.thickness')-STYLE['frame_pt']) < .01, (route, 'top frame')
-    # Standard and wide single-layer graphs preserve the confirmed title anchors.
+    if route in ('full_cycling', 'full_rate') and scene.get('plotIndex', 0) == 1:
+        for axis in ('x', 'y'):
+            assert op.lt_float(f'layer.{axis}.showaxes') == 3, (route, axis, 'opposite border')
+            assert op.lt_float(f'layer.{axis}2.ticks') == 0, (route, axis, 'opposite ticks')
+            ticks = op.lt_float(f'layer.{axis}.ticks')
+            assert math.isfinite(ticks) and ticks != 0, (route, axis, 'primary ticks', ticks)
+            assert op.lt_float(f'layer.{axis}.grid.show') == 0, (route, axis, 'grid')
+    # All single-layer graphs use the same title anchors with native geometry.
     if len(graph) == 1:
-        layout = STYLE['layouts']['wide' if route.startswith('symmetric_') or route == 'long_ce' else 'standard']
+        layout = STYLE['layouts']['standard']
         for title, key in [('XB', 'title_x'), ('YL', 'title_y')]:
             obj = left.label(title)
             for coordinate, expected, limits in zip(('x', 'y'), layout[key], (left.xlim, left.ylim)):

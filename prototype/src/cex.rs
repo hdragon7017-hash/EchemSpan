@@ -545,6 +545,7 @@ pub fn analyze(
     let detailed = opts["_audit"] == true;
     let mut raw_branches = vec![];
     let selected = crate::half_workspace::selected_cycles(opts, route)?;
+    let mut profiles = crate::half_workspace::ProfileSelection::default();
     let mut omitted = vec![];
     let mut over_rows = vec![];
     let mut over_x = vec![];
@@ -556,8 +557,14 @@ pub fn analyze(
     if diameter <= 0. || diameter > 1000. || area == 0. {
         return Err("Invalid diameter / 直径无效".into());
     }
-    let from = opts["from"].as_i64().unwrap_or(1);
-    let to = opts["to"].as_i64().unwrap_or(i64::MAX);
+    let (from, to) = crate::half_workspace::profile_bounds(opts, route)?;
+    if route == "cycle_profiles"
+        && !numbers[..pairs.len() - start]
+            .iter()
+            .any(|n| *n >= from && *n <= to)
+    {
+        return Err("No paired curves / 所选区间没有配对曲线".into());
+    }
     if route == "cycle_profiles" {
         for (k, &(d, c, ce)) in pairs.iter().enumerate().take(start) {
             let (a, b, n, dip, capacity, issue) = measure(d, c, ce, area);
@@ -620,13 +627,15 @@ pub fn analyze(
                 omitted.push(number);
                 continue;
             };
+            profiles.available(number);
+            if selected.as_ref().is_some_and(|set| !set.contains(&number)) {
+                continue;
+            }
+            profiles.included(number);
             for (r, color, label) in [(strip, "#27658b", "Charge"), (dep, "#c46646", "Discharge")] {
                 let first = r.capacity_mah[0];
                 let xx: Vec<_> = r.capacity_mah.iter().map(|p| (p - first) / area).collect();
                 let yy = &r.voltage_v;
-                if selected.as_ref().is_some_and(|set| !set.contains(&number)) {
-                    continue;
-                }
                 if detailed {
                     raw_branches.push(json!(r.capacity_mah));
                 }
@@ -634,19 +643,12 @@ pub fn analyze(
             }
         }
     }
-    if let Some(set) = selected {
-        if curves.len() != set.len() * 2 {
-            return Err(
-                "Selected cycles unavailable / 所选圈号超出范围或缺少完整充放电分支".into(),
-            );
-        }
-    }
     let mut onset = 0;
     unsafe {
         crate::cycling::es_cycle_onset(x.as_ptr(), y.as_ptr(), x.len(), &mut onset);
     }
     let plot = if route == "cycle_profiles" {
-        if curves.is_empty() {
+        if curves.is_empty() && selected.is_none() {
             return Err("No paired curves / 所选区间没有配对曲线".into());
         }
         json!({"title":if en{"Profiles"}else{"充放电曲线"},"xlabel":"mAh cm⁻²","ylabel":"Voltage (V)","series":curves})
@@ -668,7 +670,12 @@ pub fn analyze(
         tables.push(json!({"title":if en{"Overpotential results"}else{"过电位结果"},"headers":["Phase","Cycle","ID","Plating (mV)","Stripping (mV)","Nucleation (mV)","Dip (mV)","Dip capacity (mAh/cm²)","Status"],"rows":over_rows}));
     }
     let mut params = json!({"activation":skip});
-    if !omitted.is_empty() {
+    if route == "cycle_profiles" {
+        if let Some(set) = &selected {
+            omitted = profiles.omitted(set);
+        }
+        profiles.apply(&mut params, &omitted);
+    } else if !omitted.is_empty() {
         params["omitted"] = json!(omitted);
     }
     let mut result = json!({"params":params,"plots":plots,"tables":tables,

@@ -5,7 +5,7 @@ use std::{fs::File, io::Read, path::Path};
 
 const LOADER_HASH: &str = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5";
 
-fn matches_loader(data: &[u8]) -> bool {
+pub(crate) fn matches_loader(data: &[u8]) -> bool {
     Sha256::digest(data)
         .iter()
         .map(|v| format!("{v:02x}"))

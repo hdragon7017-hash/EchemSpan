@@ -28,6 +28,12 @@ class Privacy(unittest.TestCase):
         self.assertTrue(audit.inspect_bytes(image.replace(b'ole32.dll', b'other.dll'), (), True))
 
     def test_relocated_import_names_require_correct_descriptors(self):
+        self.check_import_descriptors(False)
+
+    def test_winhttp_imports_still_detect_real_addresses(self):
+        self.check_import_descriptors(True)
+
+    def check_import_descriptors(self, winhttp):
         import struct
         image = bytearray(1536)
         image[:2] = b'MZ'
@@ -39,15 +45,23 @@ class Privacy(unittest.TestCase):
         struct.pack_into('<II', image, 88+120, start, 1024)
         struct.pack_into('<8sIIII', image, 328, b'.idata', 1024, start, 1024, 512)
         offset = 512
+        base = 16 if winhttp else 15
+        if winhttp:
+            previous = b'api-ms-win-core-winrt-error-l1-1-0.dll\0\0'
+            prefix = previous + struct.pack('<I', start+20*16)*3
+            struct.pack_into('<I', image, 512+20*10+12, start+424)
+            image[936:948] = b'WINHTTP.dll\0'
+            struct.pack_into('<I', image, 512+20*15+12, start+offset-len(prefix))
+            image[1024-len(prefix):1024] = prefix
         for i, name in enumerate([b'dwmapi.dll', b'gdi32.dll', b'imm32.dll', b'msimg32.dll', b'ole32.dll']):
-            struct.pack_into('<I', image, 512+(15+i)*20+12, start+offset)
-            data = name + b'\0'*(4-len(name)%4) + struct.pack('<I', start+(16+i)*20)*(13, 3, 1, 3, 0)[i]
+            struct.pack_into('<I', image, 512+(base+i)*20+12, start+offset)
+            data = name + b'\0'*(4-len(name)%4) + struct.pack('<I', start+(base+1+i)*20)*(13, 3, 1, 3, 0)[i]
             image[512+offset:512+offset+len(data)] = data
             offset += len(data)
         raw = bytes(image)
         self.assertTrue(audit.MAIL.search(raw.replace(b'\0', b'')))
         self.assertFalse(audit.inspect_bytes(raw, (), True))
-        for index in (64, 208, 328, 824, 1024, 1036):
+        for index in (64, 208, 328, 824, 1024, 1036) + ((724, 844, 936, 1012) if winhttp else ()):
             broken = bytearray(raw)
             broken[index] ^= 1
             self.assertEqual(audit.separate_import_addresses(bytes(broken)), bytes(broken))

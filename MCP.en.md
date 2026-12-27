@@ -2,13 +2,15 @@
 
 [中文指南](MCP.md) · [English home](README.en.md) · [Download EchemSpan](https://github.com/hdragon7017-hash/EchemSpan/releases/latest)
 
-EchemSpan v0.2.0 provides a local Model Context Protocol (MCP) server for electrochemical data analysis. A compatible local agent starts `EchemSpan.exe --mcp` and communicates through standard input and output. You can give the agent an absolute path to a measurement file or folder, ask it to analyze the data, and request an editable Origin project and PNG preview.
+EchemSpan v0.2.1 provides a local Model Context Protocol (MCP) server for electrochemical data analysis. A compatible local agent starts `EchemSpan.exe --mcp` and communicates through standard input and output. You can give the agent an absolute path to a measurement file or folder, ask it to analyze the data, and request an editable Origin project and PNG preview.
 
 The program runs on Windows x64 and needs the Microsoft Edge WebView2 Runtime. OPJU export also requires a licensed local Origin installation and Windows PowerShell. EchemSpan does not bundle an AI model, Python or Node.js. The agent may have its own requirements.
 
 [Codex](#configure-codex) · [Google Antigravity](#google-antigravity) · [Chinese agent clients](#chinese-agent-clients) · [Other clients](#other-local-agents) · [Try the sample](#first-test-with-synthetic-data)
 
 ## Enable access in EchemSpan
+
+**Existing users**　When upgrading from v0.2.0 or earlier, stop the EchemSpan MCP server, follow the [upgrade instructions](README.en.md#software-updates), and restart your AI client. Your configuration still works if the executable path stays the same.
 
 1. Download and extract the complete Windows ZIP. Keep `EchemSpan.exe` and `WebView2Loader.dll` together. Open EchemSpan and choose any analysis workspace.
 2. Open **Projects & batch → AI access (MCP)**. If the interface opens in Chinese, select **EN** on the home screen.
@@ -226,6 +228,8 @@ Explicit per-call values take precedence over confirmed file records or inferred
 | `symmetric_rate` | NDAX or CEX | Shows voltage response and polarization across current stages. |
 | `full_cycling` | NDAX or CEX | `mass` is active material mass in mg. If the file provides it, it can be omitted. Optional settings include `formation`, `loading` in mg/cm², and `cycles`. |
 | `full_rate` | NDAX or CEX | Uses the same mass and optional formation, loading and cycle settings as full-cell cycling. |
+
+**Selecting profiles**　For `cycle_profiles`, `full_cycling` and `full_rate`, set `"cycles": [1, 2, 5]` in `options` using cycle numbers after activation or formation. For each entry in `items`, check `params.cycles` for the plotted cycles, `params.omitted` for skipped cycles and `params.profileRanges` for inclusive ranges of available cycles. A sample with only two complete cycles still yields profiles for 1 and 2 and reports 5 as skipped.
 
 When `method` is omitted, detection combines the file format, names, recorded steps and measurements. A file can be ambiguous. Check the returned method against the experiment and specify it when needed. Automatic recognition of symmetric cells checks complete alternating cycles and measured voltage plateaus. Some unnamed NDAX data also need a matching timed reversal program. The agent should ask when the evidence is insufficient.
 

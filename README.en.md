@@ -6,7 +6,7 @@
   <img src="design/download-en.svg" width="396" alt="Download the latest EchemSpan release for Windows x64">
 </a>
 
-[**Download v0.2.0 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip)　·　[MCP setup](MCP.en.md)　·　[Release notes](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.0)
+[**Download v0.2.1 · Windows x64 ZIP**](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip)　·　[MCP setup](MCP.en.md)　·　[Release notes](https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.1)
 
 # EchemSpan
 
@@ -22,7 +22,7 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 </div>
 
-> **v0.2.0** adds a local MCP server for all eight analysis methods, editable Origin projects and PNG previews. [Release notes](releases/v0.2.0.md) · [Validation](validation/VALIDATION.md)
+> **v0.2.1** adds [software updates](#software-updates), reads single-stream Neware NDC 5 files, skips unavailable cycle pairs per sample, and uses your local Origin page and layer dimensions across all eight methods. [Release notes](releases/v0.2.1.md) · [Validation](validation/VALIDATION.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/en/HomeDark.png">
@@ -31,12 +31,20 @@ Windows x64　·　English & Chinese　·　No installation required　·　Taur
 
 ## Quick start
 
-1. **Download and extract.** Extract the [Windows x64 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.0/EchemSpan-v0.2.0-Windows-x64.zip) to a permanent folder. Keep `EchemSpan.exe` and `WebView2Loader.dll` together.
+1. **Download and extract.** Extract the [Windows x64 ZIP](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) to a permanent folder. Keep `EchemSpan.exe` and `WebView2Loader.dll` together.
 2. **Switch to English and import data.** If the home screen opens in Chinese, click **EN** in the top bar. Choose a method and import one or more files. You can also drag a folder onto the home screen and review the suggested file groups before importing.
 3. **Check the parameters and curves.** Confirm the electrode area, number of activation cycles, or active material mass against your experiment notes. Click **Apply** after making changes. Select **Classic view** to see the plot and data table side by side with the controls.
 4. **Save or export.** Press **Ctrl + S** to save the current workspace as an `.esproj` project. Reopen it from the home screen. Click **Excel** above the plot to export the current sample, or choose **Projects & batch → Export all to Excel** for the entire workspace.
 
-> **Requirements**　The executable and loader total 7.18 MiB. The app requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Analysis and figure export work without Python or Qt. Creating OPJU projects also requires a local installation of Origin and access to Windows PowerShell.
+> **Requirements**　The executable and loader total 7.33 MiB. The app requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Analysis and figure export work without Python or Qt. Creating OPJU projects also requires a local installation of Origin and access to Windows PowerShell.
+
+## Software updates
+
+Open **Software updates** at the lower left of Home to see your version, check manually, or disable automatic checks. By default, the desktop app checks GitHub for a stable release on launch at most once every 24 hours. Analysis and plotting work offline. Update requests exclude experiment files, paths, and results.
+
+**Upgrading from v0.2.0 or earlier**　Save your projects, close EchemSpan, and stop any connected MCP servers for EchemSpan. [Download v0.2.1](https://github.com/hdragon7017-hash/EchemSpan/releases/download/v0.2.1/EchemSpan-v0.2.1-Windows-x64.zip) and extract the ZIP. Copy both `EchemSpan.exe` and `WebView2Loader.dll` into the original application folder, replacing those two files. Keep your projects and data. Reopen **Software updates** to confirm v0.2.1. Keeping the original path preserves your shortcuts and MCP configuration.
+
+**Future updates**　Read the release notes, defer the reminder, or skip that version. Save open projects before selecting **Download and restart**. EchemSpan verifies the package and tests the new executable before replacing the old one in place. Your settings stay intact. Reconnect MCP or restart the AI client after the update.
 
 ## AI access (MCP)
 
@@ -67,7 +75,9 @@ The guide includes Cherry Studio, Tencent WorkBuddy desktop and WorkBuddy Code I
 | Full cell | Cycling performance | Specific discharge capacity and CE on dual axes, plus profiles for representative cycles |
 | Full cell | Rate performance | Capacity at each rate, capacity recovery, and charge–discharge profiles |
 
-**Input formats**　Use CHI text files for Tafel fitting. Battery workspaces support Neware NDAX and LAND CEX files depending on the method. Long-term CE analysis also accepts CSV and XLSX cycle summaries. These summaries lack the point-by-point measurements needed to reconstruct charge–discharge curves or calculate overpotentials.
+**Manual cycle selection**　Half-cell profiles, full-cell cycling and full-cell rate tests show the available formal cycle numbers for each sample. Each sample skips missing or incomplete pairs independently. When none of the requested profiles are available, the overpotential results or full-cell performance plot remain available for analysis and export.
+
+**Input formats**　Use CHI text files for Tafel fitting. Battery workspaces support Neware NDAX and LAND CEX files depending on the method. If an earlier version reported `unsupported version` for an NDC 5 file, import the original NDAX directly and check the active mass and formation count. The full-cell cycling graph uses `Coulombic efficiency (%)` on the right, outward ticks on all three scales and no grid by default. Long-term CE analysis also accepts CSV and XLSX cycle summaries. These summaries lack the point-by-point measurements needed to reconstruct charge–discharge curves or calculate overpotentials.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="design/en/AnalysisDark.png">
@@ -97,7 +107,7 @@ Inspect the fitted lines and their intersection, then export the results to Exce
 | :--- | :--- |
 | Compare samples | Choose **Projects & batch → Compare samples**, select the samples to overlay, and edit the legend and colors. |
 | Prepare a publication figure | Open **Classic figures and export**. Set the figure dimensions, font size, and line width, then export PNG, TIFF, SVG, or vector PDF. Raster images default to 600 dpi. |
-| Continue editing in Origin | Export measured and fitted Tafel curves as two panels. In a battery workspace, choose **Origin · All plots and audit sheets** to create an OPJU project and a PNG preview. Exports retain the original page and layer dimensions of the new Origin graph or its template. |
+| Continue editing in Origin | Export measured and fitted Tafel curves as two panels. In a battery workspace, choose **Origin · All plots and audit sheets** to create an OPJU project and a PNG preview. All modules use the default page and layer dimensions and proportions of a new line graph in your local Origin installation. You can resize the graphs in Origin after export. |
 | Preserve your analysis | Save an `.esproj` project to keep the original inputs, applied parameters, and plot settings. Import older Tafel projects (`.tafelproj`) from the home screen. |
 
 > Publication figures and sample overlays retain the current zoom level on export. Click **Reset zoom** to export the full curve. Symmetric cell plots show the entire recording by default.
@@ -128,6 +138,6 @@ Internal business R&D, commercial contract analysis, paid services, commercial i
 
 Citation is welcome and voluntary. Choose **Cite this repository** on GitHub or see [CITATION.cff](CITATION.cff).
 
-> hdragon7017-hash (2026). *EchemSpan* (v0.2.0) [Computer software]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
+> hdragon7017-hash (2026). *EchemSpan* (v0.2.1) [Computer software]. [EchemSpan](https://github.com/hdragon7017-hash/EchemSpan).
 
 [Licensing inquiries](https://github.com/hdragon7017-hash/EchemSpan/issues/new?title=Licensing%20inquiry) are public. Please post only a general request and leave out personal contact information, research data and confidential details.

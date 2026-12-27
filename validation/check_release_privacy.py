@@ -92,8 +92,23 @@ def separate_import_addresses(raw):
         names = [b'dwmapi.dll\0\0', b'gdi32.dll\0\0\0', b'imm32.dll\0\0\0',
                  b'msimg32.dll\0', b'ole32.dll\0']
         offset = first = data.index(names[0])
+        base = 15
+        if struct.unpack_from('<I', data, 20*base+12)[0] != start+offset:
+            # WinHTTP adds one import descriptor. The three preceding RVAs
+            # now end in 0x40 and can join the DLL name into a false address.
+            # Require both the new import and the complete adjacent record.
+            http = struct.unpack_from('<I', data, 20*10+12)[0] - start
+            if http < 0 or not data.startswith(b'WINHTTP.dll\0', http):
+                return raw
+            previous = b'api-ms-win-core-winrt-error-l1-1-0.dll\0\0'
+            prefix = previous + struct.pack('<I', start+20*16)*3
+            if (offset < len(prefix) or data[offset-len(prefix):offset] != prefix
+                    or struct.unpack_from('<I', data, 20*15+12)[0] != start+offset-len(prefix)):
+                return raw
+            first -= 12
+            base = 16
         for index, name in enumerate(names):
-            desc = 20 * (15 + index)
+            desc = 20 * (base + index)
             if (struct.unpack_from('<I', data, desc+12)[0] != start+offset
                     or not data.startswith(name, offset)):
                 return raw

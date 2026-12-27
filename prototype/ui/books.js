@@ -52,7 +52,7 @@
       }
     }
     const over=data.tables[1].rows.map(([phase,...row])=>[['活化','Activation'].includes(phase)?'Activation':'Formal',...row]);
-    return [table('BranchData',['Formal cycle','Instrument cycle','Branch','Instrument step','Point','Capacity','Areal capacity','Voltage','CE','Issue'],rows,['cycle','cycle','','','','mAh','mAh/cm²','V','%','']),
+    const audit=[table('BranchData',['Formal cycle','Instrument cycle','Branch','Instrument step','Point','Capacity','Areal capacity','Voltage','CE','Issue'],rows,['cycle','cycle','','','','mAh','mAh/cm²','V','%','']),
       table('Metadata',['Parameter','Value','Unit'],[['Sample',name,''],['Source file',source,''],['Electrode diameter',options.diameter??12,'mm'],['Electrode area',area,'cm²'],['Activation cycles',act,'cycles'],['Decline onset',onset,'cycle'],['Display endpoint',selected.at(-1),'cycle'],['Current density',j,'mA/cm²'],['Capacity density',q,'mAh/cm²'],['Selected formal cycles',selected.join(', '),'cycles'],['Selected instrument cycles',ids.join(', '),'cycles']]),
       table('Overpotentials',['Phase','Cycle','Instrument cycle','Plating plateau','Stripping plateau','Nucleation overpotential','Nucleation dip','Dip areal capacity','Status'],over,['','','','mV','mV','mV','mV','mAh/cm²','']),
       table('OverpotentialMethod',['Extraction method'],[
@@ -61,6 +61,8 @@
         ['Minimum prominence and plateau-to-dip difference: 0.5 mV.'],
         ['Unresolved values are blank. Activation and the browsed range are included.'],
         ['Yan et al., Nature Energy (2016), doi:10.1038/nenergy.2016.10']])];
+    if(data.params.omitted?.length)audit[1].rows.push(['Skipped formal cycles',data.params.omitted.join(', '),'cycles']);
+    return rows.length?audit:audit.slice(1);
   }
   function auditCell(sample,raw,route){
     const {name,source,data,options}=sample;
@@ -72,6 +74,13 @@
     const {mass,formation,cycles,omitted}=data.params;
     const picked=new Set(cycles),skipped=new Set(omitted);
     const accepted=raw.records.filter(r=>picked.has(r[0])||skipped.has(r[0]));
+    // A requested cycle outside the recording has no instrument row. Keep the
+    // request in CycleAudit without fabricating a measurement in Audit.
+    if(skipped.size){
+      const recorded=new Set(accepted.map(r=>r[0]));
+      for(const n of skipped)if(!recorded.has(n))accepted.push([n,null,null,null,null,null,null,null]);
+      accepted.sort((a,b)=>a[0]-b[0]);
+    }
     return [table('Audit',['Source','Sample','Instrument cycle','Formation','Charge (mAh)','Discharge (mAh)','CE (%)','Active mass (mg)','Cathode loading (mg/cm²)'],
       raw.records.map(([n,id,c,d,ce])=>[source,name,id,flag(n==null),c,d,ce,mass,options.loading??null])),
       table('CycleAudit',['Source','Mass (mg)','Formation cycles','Formal cycle','Instrument cycle','Current (mA)','Charge step','Discharge step','Skipped cycle'],
@@ -92,7 +101,7 @@
       const first=e.first??1,cutoff=e.cutoff??range.cutoff;
       if(ce&&(!Number.isSafeInteger(first)||!Number.isSafeInteger(cutoff)||first<1||first>cutoff||cutoff>(item.data.tables[0].rows.at(-1)?.[0]??s.x.at(-1))))throw Error('Invalid CE range / 选段超出正式圈范围');
       const customColor=e.originExplicitColor?e.color:item.styles?.[0]?.colors?.[0];
-      return {...e,originSampleIndex:e.originSampleIndex??originSampleIndex,originExplicitColor:!!customColor,plot:p,name:e.name||item.metadata?.sample_name||lastName(item.path),color:customColor||e.color||s.color||'#285f93',
+      return {...e,originSampleIndex:e.originSampleIndex??originSampleIndex,originExplicitColor:!!customColor,plot:p,name:e.name||item.metadata?.sample_name||lastName(item.path),color:customColor||e.color||s?.color||'#285f93',
         first,cutoff,best,reason:e.cutoff!=null?'manual':range.reason,onset:ce||route==='cycle_profiles'?range.onset:onset};
     });
     const order=prepared.slice().sort((a,b)=>(b.onset??Infinity)-(a.onset??Infinity));

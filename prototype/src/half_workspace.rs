@@ -286,6 +286,65 @@ fn measure(
     )
 }
 
+#[derive(Default)]
+pub(crate) struct ProfileSelection {
+    ranges: Vec<[i64; 2]>,
+    cycles: Vec<i64>,
+}
+
+impl ProfileSelection {
+    pub(crate) fn available(&mut self, number: i64) {
+        if let Some(last) = self.ranges.last_mut() {
+            if last[1].checked_add(1) == Some(number) {
+                last[1] = number;
+                return;
+            }
+        }
+        self.ranges.push([number, number]);
+    }
+
+    pub(crate) fn included(&mut self, number: i64) {
+        self.cycles.push(number);
+    }
+
+    pub(crate) fn omitted(&self, selected: &std::collections::BTreeSet<i64>) -> Vec<i64> {
+        selected
+            .iter()
+            .copied()
+            .filter(|n| self.cycles.binary_search(n).is_err())
+            .collect()
+    }
+
+    pub(crate) fn apply(&self, params: &mut Value, omitted: &[i64]) {
+        params["profileRanges"] = json!(self.ranges);
+        params["cycles"] = json!(self.cycles);
+        params["omitted"] = json!(omitted);
+    }
+}
+
+pub(crate) fn profile_bounds(opts: &Value, route: &str) -> Result<(i64, i64), String> {
+    if route != "cycle_profiles" {
+        return Ok((
+            opts["from"].as_i64().unwrap_or(1),
+            opts["to"].as_i64().unwrap_or(i64::MAX),
+        ));
+    }
+    let parse = |key: &str, default| -> Result<i64, String> {
+        match opts.get(key) {
+            None | Some(Value::Null) => Ok(default),
+            Some(value) => value
+                .as_i64()
+                .filter(|v| *v > 0)
+                .ok_or_else(|| "Invalid cycle range / 循环范围无效".into()),
+        }
+    };
+    let (from, to) = (parse("from", 1)?, parse("to", i64::MAX)?);
+    if from > to {
+        return Err("Invalid cycle range / 循环范围无效".into());
+    }
+    Ok((from, to))
+}
+
 pub(crate) fn selected_cycles(
     opts: &Value,
     route: &str,
@@ -495,6 +554,7 @@ pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value
     let detailed = opts["_audit"] == true;
     let mut raw_branches = vec![];
     let selected = crate::half_workspace::selected_cycles(opts, route)?;
+    let mut profiles = ProfileSelection::default();
     let mut over_rows = vec![];
     let mut over_x = vec![];
     let mut over_a = vec![];
@@ -505,8 +565,14 @@ pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value
     if diameter <= 0. || diameter > 1000. || area == 0. {
         return Err("Invalid diameter / 直径无效".into());
     }
-    let from = opts["from"].as_i64().unwrap_or(1);
-    let to = opts["to"].as_i64().unwrap_or(i64::MAX);
+    let (from, to) = profile_bounds(opts, route)?;
+    if route == "cycle_profiles"
+        && !numbers[..pairs.len() - start]
+            .iter()
+            .any(|n| *n >= from && *n <= to)
+    {
+        return Err("No paired curves / 所选区间没有配对曲线".into());
+    }
     if route == "cycle_profiles" {
         for (k, &(d, c, ce)) in pairs.iter().enumerate().take(start) {
             let (a, b, n, dip, capacity, issue) = measure(d, c, ce, area);
@@ -569,6 +635,11 @@ pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value
             && d.is_some_and(|r| r.points.len() >= 2)
             && c.is_some_and(|r| r.points.len() >= 2)
         {
+            profiles.available(number);
+            if selected.as_ref().is_some_and(|set| !set.contains(&number)) {
+                continue;
+            }
+            profiles.included(number);
             for (r, col, color, label) in [
                 (c.unwrap(), 3, "#27658b", "Charge"),
                 (d.unwrap(), 4, "#c46646", "Discharge"),
@@ -580,9 +651,6 @@ pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value
                     .map(|p| (p.fields[col] as f64 - first) / area)
                     .collect();
                 let yy: Vec<_> = r.points.iter().map(|p| p.fields[1] as f64).collect();
-                if selected.as_ref().is_some_and(|set| !set.contains(&number)) {
-                    continue;
-                }
                 if detailed {
                     raw_branches.push(json!(r
                         .points
@@ -594,19 +662,12 @@ pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value
             }
         }
     }
-    if let Some(set) = selected {
-        if curves.len() != set.len() * 2 {
-            return Err(
-                "Selected cycles unavailable / 所选圈号超出范围或缺少完整充放电分支".into(),
-            );
-        }
-    }
     let mut onset = 0;
     unsafe {
         crate::cycling::es_cycle_onset(x.as_ptr(), y.as_ptr(), x.len(), &mut onset);
     }
     let plot = if route == "cycle_profiles" {
-        if curves.is_empty() {
+        if curves.is_empty() && selected.is_none() {
             return Err("No paired curves / 所选区间没有配对曲线".into());
         }
         json!({"title":if en{"Profiles"}else{"充放电曲线"},"xlabel":"mAh cm⁻²","ylabel":"Voltage (V)","series":curves})
@@ -629,6 +690,13 @@ pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value
     }
     let mut result = json!({"params":{"activation":skip},"plots":plots,"tables":tables,
  "metrics":[[if en{"Activation"}else{"活化"},skip,""],[if en{"Valid"}else{"有效圈"},x.len(),""],[if en{"Formal"}else{"正式圈"},audit.len(),""],[if en{"Decline onset"}else{"下降起点"},if onset>0{Some(onset)}else{None},""]]});
+    if route == "cycle_profiles" {
+        let omitted = selected
+            .as_ref()
+            .map(|set| profiles.omitted(set))
+            .unwrap_or_default();
+        profiles.apply(&mut result["params"], &omitted);
+    }
     if detailed {
         let records: Vec<_> = pairs
             .iter()
@@ -657,4 +725,67 @@ pub fn analyze(path: &Path, route: &str, opts: &Value, en: bool) -> Result<Value
         result["audit"] = json!({"records":records,"raw":raw_branches,"area":area,"programCurrent":current,"programCapacity":capacity});
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    #[test]
+    fn selection_records_ranges_and_missing_manual_cycles() {
+        let mut profiles = ProfileSelection::default();
+        for n in [1, 2, 4, 5, 9] {
+            profiles.available(n);
+        }
+        for n in [1, 4] {
+            profiles.included(n);
+        }
+        let selected = selected_cycles(&json!({"cycles":[9, 1, 4, 7, 100]}), "cycle_profiles")
+            .unwrap()
+            .unwrap();
+        assert_eq!(profiles.omitted(&selected), [7, 9, 100]);
+        let mut params = json!({"activation":3});
+        profiles.apply(&mut params, &profiles.omitted(&selected));
+        assert_eq!(params["profileRanges"], json!([[1, 2], [4, 5], [9, 9]]));
+        assert_eq!(params["cycles"], json!([1, 4]));
+        assert_eq!(params["omitted"], json!([7, 9, 100]));
+        let none = ProfileSelection::default();
+        assert_eq!(none.omitted(&selected), [1, 4, 7, 9, 100]);
+    }
+
+    #[test]
+    fn manual_cycles_and_bounds_retain_invalid_input_errors() {
+        for cycles in [
+            json!([]),
+            json!([1, 1]),
+            json!([0]),
+            json!([-1]),
+            json!([1.5]),
+            json!(["1"]),
+            json!(null),
+        ] {
+            assert!(selected_cycles(&json!({"cycles":cycles}), "cycle_profiles").is_err());
+        }
+        for bounds in [
+            json!({"from":0}),
+            json!({"to":-1}),
+            json!({"from":4,"to":3}),
+            json!({"from":"1"}),
+            json!({"to":1.5}),
+        ] {
+            assert!(profile_bounds(&bounds, "cycle_profiles").is_err());
+        }
+        assert_eq!(
+            profile_bounds(&json!({}), "cycle_profiles").unwrap(),
+            (1, i64::MAX)
+        );
+        assert_eq!(
+            profile_bounds(&json!({"from":3,"to":3}), "cycle_profiles").unwrap(),
+            (3, 3)
+        );
+        assert_eq!(
+            profile_bounds(&json!({"from":0}), "long_ce").unwrap(),
+            (0, i64::MAX)
+        );
+    }
 }

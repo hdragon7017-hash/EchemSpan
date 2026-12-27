@@ -32,14 +32,30 @@ fn desktop_data(state: tauri::State<Desktop>) -> Result<Response, String> {
 }
 
 #[tauri::command]
-fn desktop_ready(
+async fn desktop_ready(
     window: tauri::WebviewWindow,
-    state: tauri::State<Desktop>,
+    state: tauri::State<'_, Desktop>,
     title: String,
 ) -> Result<bool, String> {
     window.set_title(&title).map_err(|e| e.to_string())?;
     if !state.probe {
-        window.show().map_err(|e| e.to_string())?;
+        let restart = std::env::args_os()
+            .nth(1)
+            .is_some_and(|a| a == "--restart-after-update");
+        if restart {
+            // Keep WebView's event loop free while the parent checks this version.
+            let child = window.clone();
+            let shown = tauri::async_runtime::spawn_blocking(move || {
+                crate::update::acknowledge_restart(|| child.show().map_err(|_| "install"))
+            })
+            .await;
+            if !matches!(shown, Ok(Ok(()))) {
+                window.app_handle().exit(1);
+                return Err("Restart cancelled".into());
+            }
+        } else {
+            window.show().map_err(|e| e.to_string())?;
+        }
         let _ = window.set_focus();
     }
     if !state.standalone {
@@ -77,7 +93,12 @@ async fn desktop_pick(window: tauri::WebviewWindow, en: bool) -> Result<Vec<Stri
 }
 
 #[tauri::command]
-fn desktop_finish(app: tauri::AppHandle, result: serde_json::Value) {
+fn desktop_finish(app: tauri::AppHandle, mut result: serde_json::Value) {
+    if std::env::args_os().nth(1).is_some_and(|a| a == "--self-test") {
+        if let Some(report) = result.as_object_mut() {
+            report.insert("appVersion".into(), serde_json::json!(env!("CARGO_PKG_VERSION")));
+        }
+    }
     let valid = result.get("error").is_none();
     let success = send(result).is_ok() && valid;
     app.exit(if success { 0 } else { 1 });
@@ -391,6 +412,7 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
         .setup(move |app| {
             let state = app.state::<Desktop>();
             crate::privacy::setup(app, probe, state.probe_files.as_deref())?;
+            crate::update::setup(app, probe, standalone, state.probe_files.as_deref());
             Ok(())
         })
         .manage(crate::mcp_settings::FolderGrants::default())
@@ -404,6 +426,11 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
             probe,
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" && window.state::<crate::update::Updater>().installing() {
+                    api.prevent_close();
+                }
+            }
             if let tauri::WindowEvent::DragDrop(event) = event {
                 let Some(w) = window.get_webview_window("main") else {
                     return;
@@ -432,6 +459,10 @@ pub(crate) fn start(probe: bool, data: Vec<u8>, standalone: bool, paths: Vec<Str
             }
         })
         .invoke_handler(tauri::generate_handler![
+            crate::update::update_status,
+            crate::update::update_preference,
+            crate::update::update_check,
+            crate::update::update_install,
             crate::mcp_settings::mcp_get_settings,
             crate::mcp_settings::mcp_set_settings,
             crate::mcp_settings::mcp_pick_folder,

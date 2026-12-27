@@ -1,6 +1,6 @@
 [package]
 name = "echemspan-symmetric"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 [build-dependencies]
 tauri-build = { version = "2", features=[] }
@@ -10,6 +10,7 @@ webview2-com="0.39.1"
 windows={version="0.62.2",features=["Win32_System_Com"]}
 sha2="0.11"
 tauri = { version="2", default-features=false, features=["wry","compression","custom-protocol"] }
+time = { version="0.3", default-features=false }
 serde = {version="1",features=["derive"]}
 serde_json={version="1",features=["float_roundtrip"]}
 zip={version="2.4",default-features=false,features=["deflate"]}

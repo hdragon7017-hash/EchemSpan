@@ -71,6 +71,9 @@ try {
     if (-not $o.Load([IO.Path]::Combine($dir,'Template.opju'),$true)) {throw 'Could not open template'}
     $w=$o.FindWorksheet('[Data]Curve');$m=$o.FindGraphLayer('[TafelMeasured]1');$f=$o.FindGraphLayer('[TafelFit]1')
     if (-not $w -or -not $m -or -not $f -or $w.Cols -ne 13 -or $m.DataPlots.Count -ne 1 -or $f.DataPlots.Count -ne 5) {throw 'Invalid template'}
+    $nativeGeometry=Get-ESNativeGeometry
+    Set-ESTemplateGeometry 'TafelMeasured' $nativeGeometry
+    Set-ESTemplateGeometry 'TafelFit' $nativeGeometry
     $names=@('Potential','log10(|j| / (mA cm^-2))','Cathodic line potential','Cathodic fit','Anodic line potential','Anodic fit','Measured current','Intersection potential','Intersection log current density','Cathodic extrapolation potential','Cathodic extrapolation','Anodic extrapolation potential','Anodic extrapolation')
     $units=@('V','','V','','V','','A','V','','V','','V','')
     $axes=@('X','Y','X','Y','X','Y','N','X','Y','X','Y','X','Y')

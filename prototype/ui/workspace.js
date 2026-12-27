@@ -11,6 +11,27 @@
   const fmt = v => v==null?'—':typeof v==='number'?String(+v.toPrecision(10)):String(v);
   const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
   const btn=(text,click,cls)=>{const b=el('button',text,cls);b.type='button';b.onclick=click;return b;};
+  // Use the drawable pairs, not the final instrument cycle or the automatic picks.
+  function profileHints(data,en,route){
+    const {profileRanges:ranges,omitted=[],cycles=[]}=data?.params||{};
+    if(!Array.isArray(ranges))return null;
+    const list=ranges.map(([a,b])=>a===b?String(a):a+'–'+b).join(en?', ':'、');
+    const range=list?(en?'Available cycles ':'可选正式圈号 ')+list:
+      (en?'No complete profiles available':'暂无完整充放电曲线');
+    if(!omitted.length)return {range,warning:''};
+    const last=ranges.at(-1)?.[1],numbers=omitted.join(en?', ':'、');
+    const missing=omitted.length===1&&!data.tables[0].rows.some(row=>row[0]===omitted[0]);
+    let warning=missing?
+      (en?'Cycle '+numbers+' was not recorded and was skipped.':'第 '+numbers+' 圈不存在，已跳过。'):
+      (en?'Skipped cycles outside the range or incomplete: '+numbers+'.':'已跳过范围外或不完整的圈号 '+numbers+'。');
+    if(last!=null&&omitted.some(n=>n>last))warning+=en?' Last available cycle: '+last+'.':'当前样品最大可选圈号为 '+last+'。';
+    if(!cycles.length){
+      if(route==='cycle_profiles')warning+=en?' Overpotential results are retained.':'仍保留过电位结果。';
+      else if(route==='full_rate')warning+=en?' Only the rate plot is shown.':'本次仅显示倍率主图。';
+      else warning+=en?' Only the cycling plot is shown.':'本次仅显示长循环主图。';
+    }
+    return {range,warning};
+  }
   function extent(series,key,axis){
     let lo=Infinity,hi=-Infinity;
     for(const s of series){
@@ -163,7 +184,7 @@
         if(key==='compare'){
           if(edited)throw Error(uncommitted);
           if(!state.items.some(i=>!i.error&&i.data?.plots?.[tab]))throw Error(t('请先选择有效样品的曲线页','Select a valid plot first'));
-          Comparison.open({state:{items:state.items.filter(i=>!i.error)},route,tab,en,invoke,scene,classicLayout:layout.classic});return;
+          Comparison.open({state:{items:state.items.filter(i=>!i.error&&(!profile||tab!==0||i.data?.plots[0].series.length))},route,tab,en,invoke,scene,classicLayout:layout.classic});return;
         }
         if(key==='trend'&&tafel){
           if(edited)throw Error(uncommitted);
@@ -214,7 +235,7 @@
         setBusy(true);
         notice(t('正在准备文件…','Preparing…'));
         await new Promise(resolve=>setTimeout(resolve,10));
-        let saved=false;
+        let saved=false,exportNote='';
         if(key==='legacySave'){
           if(!state.items.length)throw Error(t('请先导入样品','Import samples first'));
           if(!window.confirm(t('旧版 v1 使用统一的绘图区间，不能完整恢复当前选中项、原始跳过行计数及新版绘图样式。文件含测量数据和路径。如需完整原生设置，请另存 .esproj。继续导出？','Legacy v1 shares one plot range. Selection, skipped-row counts and native styling may not transfer. Measurements and paths are included. Save .esproj for full native settings. Continue?'))){notice('');return;}
@@ -238,9 +259,12 @@
           notice(t('正在核对全部图页与仪器记录…','Checking graphs and instrument records…'));
           let selected=item;
           if(profile){
-            const choice=window.prompt(t('指定代表圈，例如 1, 10, 100。留空按衰减起点自动选取最多五圈。','Representative cycles, e.g. 1, 10, 100. Leave blank for up to five automatic cycles.'),item.applied?.cycles?.join(', ')||'');
+            const hint=profileHints(item.data,en,route);
+            const choice=window.prompt(t('指定代表圈，例如 1, 10, 100。留空按衰减起点自动选取最多五圈。','Representative cycles, e.g. 1, 10, 100. Leave blank for up to five automatic cycles.')+
+              (hint?'\n'+hint.range:''),item.applied?.cycles?.join(', ')||'');
             if(choice===null){notice('');return;}
-            selected=Representative.select(item,choice);
+            selected=await Representative.forExport(item,choice,invoke,en);
+            exportNote=profileHints(selected.data,en,route)?.warning||'';
           }
           const book=await NativeBooks.build({entries:[{item:selected,originSampleIndex:state.active}],route,en,invoke,scene,classicLayout:layout.classic});
           saved=await Advanced.publish(invoke,6,book);
@@ -270,7 +294,7 @@
             saved=await invoke('workspace_save',bytes);
           }finally{instance.destroy();}
         }
-        notice(saved?t('已保存','Saved'):'');
+        notice(saved?[t('已保存','Saved'),exportNote].filter(Boolean).join(' · '):'');
         if(saved&&layout.classic&&['origin','tafelOrigin','book'].includes(key))await LabTools.exportsList(invoke,t,true);
       }catch(e){notice(String(e),true);}
       finally{if(alive)setBusy(false);}
@@ -287,6 +311,16 @@
         input.name=key;input.value=value??'';input.placeholder=placeholder;input.autocomplete='off';
         if(key!=='cycles'){input.type='number';input.step='any';}
         l.append(input);parent.append(l);return input;
+      }
+      function cycleField(caption,placeholder){
+        const input=field('cycles',caption,values.cycles?.join(', '),placeholder);
+        const hints=profileHints(item?.data,en,route);
+        if(!hints)return;
+        const note=el('span',hints.range,'muted profile-hint');
+        note.id='profile-hint';
+        if(hints.warning)note.append(el('span',hints.warning));
+        input.setAttribute('aria-describedby',note.id);
+        input.parentElement.append(note);
       }
       const auto=t('自动识别','Auto');
       if(tafel||half||full||route==='aurbach')form.append(el('h3',tafel?t('拟合参数','Fit parameters'):t('分析参数','Analysis parameters')));
@@ -336,7 +370,7 @@
         const area=el('span','','muted');form.append(area);
         diam.oninput=()=>{area.textContent=t('电极面积 ','Area ')+(diam.valueAsNumber>0?fmt(Math.PI*(diam.valueAsNumber/20)**2):'—')+' cm²';};diam.oninput();
         if(profile){
-          field('cycles',t('指定绘图圈号','Plot cycles'),values.cycles?.join(', '),t('如 1, 10, 100；留空绘制区间内所有圈','1, 10, 100 or blank for all'));
+          cycleField(t('指定绘图圈号','Plot cycles'),t('如 1, 10, 100；留空绘制区间内所有圈','1, 10, 100 or blank for all'));
 
           const pair=el('div',null,'pair');form.append(pair);
           field('from',t('起始圈','From'),values.from,1,pair);
@@ -347,7 +381,7 @@
         field('mass',t('活性物质质量 (mg)','Active mass (mg)'),values.mass,params.mass??auto);
         field('loading',t('正极载量 (mg/cm²，可选)','Cathode loading (mg/cm²)'),values.loading);
         field('formation',t('化成圈数','Formation cycles'),values.formation,params.formation??auto);
-        field('cycles',t('充放电选圈','Profile cycles'),values.cycles?.join(', '),params.cycles?.join(', ')||auto);
+        cycleField(t('充放电选圈','Profile cycles'),params.cycles?.join(', ')||auto);
       }
       if(form.children.length){
         const submit=el('button',t('应用参数','Apply'),'primary');submit.type='submit';form.append(submit);
@@ -380,7 +414,7 @@
     form.oninput=()=>{edited=true;notice(uncommitted);};
     form.onsubmit=e=>{
       e.preventDefault();if(pending||!current())return;
-      try{current().options=readOptions();batch([current().path]);}catch(err){notice(String(err),true);}
+      try{current().options=readOptions();return batch([current().path]);}catch(err){notice(String(err),true);}
     };
     function choose(index){
       if(pending||deciding||index===state.active||!state.items[index])return;
@@ -405,7 +439,9 @@
       const item=current(),data=item?.data;
       render(data&&preferred<data.plots.length+data.tables.length?preferred:0);
       layout.refresh();
-      notice(item?.error||item?.data?.params?.omitted?.length&&t('缺少完整曲线：','Missing curves: ')+item.data.params.omitted.join(', ')||' ',!!item?.error);
+      const params=data?.params;
+      const showOmissions=params?.omitted?.length&&!params.profileRanges;
+      notice(item?.error||showOmissions&&t('缺少完整曲线：','Missing curves: ')+params.omitted.join(', ')||' ',!!item?.error);
     }
     function render(index=0){
       root.classList.remove('focus-plot-mode');chart?.destroy();chart=null;canvas=null;tab=0;result.replaceChildren();
@@ -497,6 +533,11 @@
         }
       }
       pages.forEach((p,i)=>tabs.append(btn(p.title,()=>activate(i))));
+      if(profile&&!data.plots[0].series.length){
+        tabs.children[0].disabled=true;
+        tabs.children[0].title=t('没有可绘制的选圈，请调整圈号','No selected profiles available. Adjust the cycle numbers.');
+        if(index===0)index=1;
+      }
       activate(index);
     }
     async function batch(paths,options,restoreSelection=true,quiet=false){
@@ -534,6 +575,11 @@
         }
         if(options&&restoreSelection)state.active=old;
       }finally{setBusy(false);if(alive)selectSample();}
+      if(alive&&(full||profile)&&options?.cycles&&unique.length>1&&!current()?.error){
+        const count=state.items.filter(i=>i.data?.params?.omitted?.length).length;
+        if(count)notice(t(count+' 个样品跳过了部分或全部选圈，请在选圈框下查看。',
+          'Skipped unavailable cycles for '+count+' sample(s). Check the cycle field for details.'));
+      }
       if(unique.length>1&&!config.probe&&!quiet&&!layout.classic)Advanced.report(state.items,t,i=>{state.active=i;selectSample();},tafel?()=>run('trend'):null);
     }
     async function add(paths,options,quiet=false){await batch(paths,options,false,quiet);}
@@ -575,6 +621,26 @@
     if(!config.standalone)importButton.focus();
     return {route,add,dispose,run,async probe(){
       const layoutCheck=layout.probe();
+      if((profile||full)&&current()?.data?.params?.profileRanges?.length){
+        const original=current(),ranges=original.data.params.profileRanges;
+        const first=ranges[0][0],last=ranges.at(-1)[1],outside=last+1;
+        const copy={...original};
+        state.items[state.active]=copy;
+        try{
+          const input=()=>form.elements.namedItem('cycles');
+          if(!form.querySelector('.profile-hint')?.textContent.includes(String(last)))throw Error('Missing cycle range');
+          for(const mixed of [true,false]){
+            input().value=mixed?[first,outside].join(', '):String(outside);
+            await form.onsubmit({preventDefault(){}});
+            const p=copy.data?.params;
+            if(copy.error||p?.omitted?.join()!==String(outside)||p.cycles.join()!==(mixed?String(first):'')||
+               !form.querySelector('.profile-hint>span')?.textContent.includes(String(outside))||
+               JSON.stringify(copy.data.metrics)!==JSON.stringify(original.data.metrics)||
+               tab!==(profile&&!mixed?1:0)||!chart)throw Error('Profile selection did not retain the analysis');
+          }
+          layoutCheck.profileSelection=true;
+        }finally{state.items[state.active]=original;selectSample();}
+      }
       if(tafel&&current()?.data&&!current().pending){
         const item=current(),copy={...item,metadata:{...item.metadata},trend:item.trend&&{...item.trend}};
         const wasClassic=layout.classic;
@@ -759,5 +825,5 @@
     const state=sessions.get(route);if(!state)return;
     const index=state.items.findIndex(i=>i.path===path);if(index>=0)state.active=index;
   }
-  window.NativeLab={open,titles,scene,csv,records,select,load:(invoke,en,path)=>Advanced.load(invoke,en,sessions,titles,scene,path)};
+  window.NativeLab={open,titles,scene,csv,profileHints,records,select,load:(invoke,en,path)=>Advanced.load(invoke,en,sessions,titles,scene,path)};
 })();

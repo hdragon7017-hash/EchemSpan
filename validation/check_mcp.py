@@ -63,7 +63,7 @@ def check(exe, work):
         listing = catalog['tools']
         assert [t['name'] for t in listing] == ['inspect_data', 'analyze_data', 'export_origin', 'process_batch']
         assert rpc('initialize', protocolVersion='2025-11-25', capabilities={},
-                   clientInfo={'name': 'test', 'version': '1'})['result']['serverInfo']['version'] == '0.2.0'
+                   clientInfo={'name': 'test', 'version': '1'})['result']['serverInfo']['version'] == '0.2.1'
         server.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         assert rpc('ping')['result'] == {}
         assert rpc('tools/call', name='shell', arguments={})['error']['code'] == -32602
@@ -149,6 +149,9 @@ def check(exe, work):
         result = call(path=str(full))['items'][0]
         assert result['route'] == 'full_cycling' and result['params']['mass'] == 10.0
         assert result['params']['formation'] == 0
+        picked = call(path=str(full), options={'cycles': [1, 30]})['items'][0]
+        assert picked['params']['cycles'] == [1] and picked['params']['omitted'] == [30]
+        assert picked['params']['profileRanges'] == [[1, 2]] and picked['metrics'] == result['metrics']
         assert call(path=str(full), options={'mass': 8, 'formation': 1})['items'][0]['params']['mass'] == 8
         assert call('inspect_data',path=str(recorded))['items'][0]['options']['area'] == 1.13
         assert call(path=str(recorded),options={'area': 2})['items'][0]['options']['area'] == 2

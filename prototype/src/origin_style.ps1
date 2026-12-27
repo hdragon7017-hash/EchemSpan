@@ -1,5 +1,36 @@
 # Only bundled constants and validated numbers enter LabTalk. Captions use COM.
-# Keep the page and layer geometry supplied by Origin or the loaded template.
+# Take only the geometry from this installation's Line graph. The bundled
+# templates still supply the editable labels, plots and specialist styles.
+function Get-ESGeometryCommand {
+    # Release the template's aspect lock before setting both page dimensions.
+    $cmd='page.kar=0;'
+    foreach ($key in 'page.width','page.height','page.kar','layer.unit','layer.left','layer.top','layer.width','layer.height') {
+        $v=[double]$o.Evaluate($key)
+        if ([double]::IsNaN($v) -or [double]::IsInfinity($v) -or ($key -match '\.(width|height)$' -and $v -le 0)) {
+            throw 'Invalid Origin graph geometry'
+        }
+        $cmd+="$key="+$v.ToString('R',[Globalization.CultureInfo]::InvariantCulture)+';'
+    }
+    $cmd
+}
+
+function Get-ESNativeGeometry {
+    if ($o.CreatePage(3,'ESNativeFrame','line',524290) -ne 'ESNativeFrame') {throw 'Cannot read Origin default graph'}
+    try {
+        if ($o.Execute('win -a ESNativeFrame;') -ne 1) {throw 'Cannot activate Origin default graph'}
+        Get-ESGeometryCommand
+    } finally {
+        if ($o.Execute('win -cd ESNativeFrame;') -ne 1) {throw 'Cannot remove Origin reference graph'}
+    }
+}
+
+function Set-ESTemplateGeometry($name,$geometry) {
+    if ($o.Execute("win -a $name;") -ne 1) {throw 'Cannot activate Origin template graph'}
+    if ((Get-ESGeometryCommand) -ne $geometry -and $o.Execute($geometry) -ne 1) {
+        throw 'Could not apply Origin default graph geometry'
+    }
+}
+
 function Show-ESOppositeAxes($layer) {
     $cmd='layer.x.showaxes=3;layer.y.showaxes=3;layer.x2.showopposite=1;layer.y2.showopposite=1;'
     if ($layer.Execute($cmd) -ne 1) {throw 'Origin axis visibility failed'}

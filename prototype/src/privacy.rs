@@ -182,6 +182,8 @@ fn dispose(dir: &Path, lock: File, top: File, stale: bool) -> io::Result<()> {
                         | "Preview.pdf"
                         | "Preview.tiff"
                         | "Preview.svg"
+                        | "updates-v1.json"
+                        | "updates-settings.lock"
                 ));
         if m.is_file() && (probe_file || artifact(name)) {
             files.push(path);
