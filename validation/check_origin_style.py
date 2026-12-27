@@ -92,7 +92,12 @@ def assert_style(op, graph, scene, route):
             assert op.lt_float(title+'.font') == font, (route, title, 'font')
         legend = layer.label('Legend')
         if legend and legend.text:
-            assert abs(legend.get_float('fsize')-STYLE['legend_pt']) < .01, (route, side, 'legend')
+            # The publication renderer reduces type for longer legends.
+            count = sum(1 for line in scene['series']
+                        if line.get('axis', 0) == side and line.get('label') and line['x'])
+            expected = min(STYLE['legend_pt'], max(12, 110 // count)) if count else STYLE['legend_pt']
+            actual = legend.get_float('fsize')
+            assert abs(actual-expected) < .01, (route, side, 'legend', actual, expected)
             assert op.lt_float('Legend.font') == font, (route, side, 'legend font')
         lines = [line for line in scene['series'] if line.get('axis', 0) == side and line['x']]
         plots = layer.plot_list()
