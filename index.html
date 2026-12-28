@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="下载 EchemSpan Windows 桌面版。在本机分析电化学数据，完成 Tafel 拟合、电池循环与倍率分析，导出 Excel 和可编辑的 Origin 工程。">
+<title>EchemSpan v0.2.2 下载 · 电化学数据分析与科研绘图</title>
+<link rel="icon" href="assets/icon.ico">
+<style>
+:root{--ink:#102939;--soft:#4d6571;--teal:#006c65;--mint:#60ead1;--line:#dce5e7;--navy:#072632}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit}
+button{padding:0;color:inherit;background:none;border:0;cursor:pointer}
+a,button,summary{touch-action:manipulation}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #009fee;outline-offset:5px}
+svg{display:block;flex:none}
+.icon{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+h1,h2,h3,p,figure{margin:0}
+.wrap{width:min(88%,76rem);margin-inline:auto}
+.top{color:#effffd;background:var(--navy);border-bottom:1px solid #ffffff20}
+.bar,.brand,nav,.actions,#download,.meta,.label,.versions,.foot,.filecheck,.preview-tools,.tablist,.source,.fileline,.heading{display:flex;align-items:center}
+.bar,.foot,.preview-tools,.heading{justify-content:space-between}
+.bar{height:4.875rem}
+.brand{font-size:1.32rem;font-weight:680;letter-spacing:-.035em;gap:.65rem}
+.mark{width:2.2rem;height:2.2rem}
+nav{gap:2.35rem;font-size:.96rem;color:#c6dade}
+nav a:hover,nav a:focus-visible,.source:hover{color:#fff}
+.source{border-left:1px solid #ffffff40;padding-left:2rem;gap:.5rem;font-weight:550}
+.source svg{width:1.2rem;height:1.2rem;fill:currentColor}
+.hero{position:relative;isolation:isolate;overflow:hidden;color:#f8ffff;background:radial-gradient(ellipse 56% 84% at 84% 56%,#09595e 2%,transparent 92%),linear-gradient(130deg,#072632 20%,#082f39 70%,#07303d)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-2;background-image:linear-gradient(#c5fff311 1px,transparent 1px),linear-gradient(to right,#c5fff311 1px,transparent 1px);background-size:40px 40px;mask-image:linear-gradient(105deg,transparent 5%,#000 98%)}
+.wave{position:absolute;z-index:-1;left:0;bottom:0;width:100%;height:48%;color:#39dcc3;pointer-events:none}
+.hero-content{display:grid;grid-template-columns:42% 54%;align-items:center;justify-content:space-between;padding-block:clamp(3.7rem,5.6vw,5.5rem) clamp(3.7rem,5vw,5.25rem)}
+.intro{padding-bottom:1.3rem}
+.label{gap:.8rem;font-weight:550;font-size:.91rem;letter-spacing:.025em;color:#d0eeeb}
+.label b{font:600 .9rem/1.75 "Segoe UI",sans-serif;color:#7df2da;background:#34e3c417;border:1px solid #65ffde47;padding:.06rem .65rem;border-radius:.4rem;letter-spacing:.015em}
+h1{font-size:clamp(3.8rem,5.35vw,5.3rem);line-height:1.12;letter-spacing:-.062em;font-weight:700;margin:1.05rem 0 .75rem}
+.tagline{font-size:clamp(1.4rem,1.96vw,1.88rem);letter-spacing:.015em;line-height:1.4;font-weight:600}
+.description{color:#bfdbde;max-width:27.5rem;margin-top:1.45rem;font-size:1.075rem;line-height:1.92;text-wrap:pretty}
+.actions{gap:1.5rem;margin:2.05rem 0 1rem}
+#download{display:inline-flex;justify-content:center;gap:.72rem;background:var(--mint);color:#062d31;min-height:3.55rem;padding:0 1.65rem;border-radius:.72rem;font-weight:700;font-size:1.07rem;box-shadow:0 6px 25px #36dfbb1a;transition:background .16s,box-shadow .16s}
+#download:hover{background:#8af5de;box-shadow:0 6px 25px #36dfbb31}
+#download svg{width:1.19rem;height:1.19rem}
+.filecheck{gap:.45rem;color:#e0f3f1;font-size:.97rem}
+.filecheck:hover,.tablist button:hover{color:var(--mint)}
+.meta{flex-wrap:wrap;color:#b0d1d2;font-size:.9rem;gap:.45rem .72rem}
+.meta span+span::before{content:"·";padding-right:.72rem;color:#7ba7af}
+.showcase{width:100%;min-width:0;position:relative}
+.screen{display:block;width:100%;position:relative;background:#dae8ed;border:5px solid #e7f1f1;box-shadow:0 22px 60px #001a294f,0 2px 5px #04262c4a;border-radius:.84rem;overflow:hidden;cursor:zoom-in}
+.screen img{display:block;width:100%;height:auto;aspect-ratio:1200/810}
+.enlarge{position:absolute;right:12px;bottom:12px;display:grid;place-content:center;color:#163b46;width:2.15rem;height:2.15rem;background:#fffffff2;border:1px solid #a9bfc9;border-radius:.5rem;box-shadow:0 2px 6px #02101d12}
+.screen:hover .enlarge{background:#d9fff8;border-color:#2bbba4}
+.preview-tools{justify-content:center;gap:1.2rem;margin-top:1.6rem}
+.tablist{gap:1.55rem}
+.tablist button{color:#c1dbde;font-size:.92rem;position:relative;min-height:2rem;padding:.1rem .18rem}
+.tablist button[aria-pressed="true"]{color:#fff;font-weight:650}
+.tablist button[aria-pressed="true"]::after{content:"";position:absolute;height:3px;left:18%;right:18%;bottom:-.36rem;border-radius:10px;background:var(--mint)}
+.changes,.guide{padding-block:3.85rem 4.35rem}
+.heading{margin-bottom:2.3rem}
+h2{font-size:clamp(1.6rem,2.05vw,2rem);font-weight:700;line-height:1.4;letter-spacing:-.018em}
+.versions{gap:.9rem}
+.versions span{color:var(--teal);background:#e4f6f1;border-radius:.38rem;font-weight:650;font-size:.95rem;line-height:1.85;padding:0 .6rem}
+.more{color:var(--teal);font-size:.96rem;font-weight:600}
+.more:hover,.qa a:hover,.foot a:hover{text-decoration:underline;text-underline-offset:.24em}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.2rem}
+.grid article{padding-right:1rem}
+.grid article+article{border-left:1px solid var(--line);padding-left:2.2rem}
+.grid h3{display:flex;align-items:center;gap:.78rem;font-size:1.16rem;margin-bottom:.75rem}
+.grid .icon{background:#e3f6f2;border-radius:.65rem;color:#00796d;width:2.6rem;height:2.6rem;padding:.55rem}
+.grid p,.qa p,.qa li{color:var(--soft);line-height:1.9}
+.guide{background:#f4f8f9;border-block:1px solid var(--line)}
+.help-grid{display:grid;grid-template-columns:30% 1fr;gap:5%}
+.help-grid h2{margin-bottom:.8rem}
+.help-grid .aside{font-size:.97rem;color:var(--soft);max-width:16rem}
+.qa details{border-bottom:1px solid #d7e2e4}
+.qa details:first-child summary{padding-top:.2rem}
+summary{cursor:pointer;font-size:1.06rem;list-style:none;padding:1.28rem 0;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--teal);font:400 1.45rem/1 "Segoe UI",sans-serif}
+details[open] summary::after{content:"−"}
+.qa p,.qa ol{margin:0 1rem 1.25rem 0}
+.qa ol{padding-left:1.5rem}
+.qa li+li{margin-top:.38rem}
+.qa a{color:var(--teal)}
+code{font: .92em/1.7 Consolas,monospace;overflow-wrap:anywhere}
+.foot{padding-block:1.8rem;gap:1.25rem;color:#516c76;font-size:.93rem;flex-wrap:wrap}
+.foot strong{font-weight:700;color:#193746;margin-right:.55rem}
+dialog{color:var(--ink);border:0;border-radius:1rem;padding:1.7rem;max-width:min(92vw,36rem);width:100%;max-height:92dvh;box-shadow:0 15px 60px #02182240}
+dialog::backdrop{background:#001921c9}
+dialog .heading{margin-bottom:1.2rem;gap:1rem}
+dialog h2{font-size:1.38rem}
+.close{border-radius:.4rem;width:2rem;height:2rem;display:grid;place-items:center;font-size:1.55rem;line-height:1}
+.close:hover{background:#e4f4f3}
+#zoom{max-width:min(95vw,126dvh,80rem);padding:.8rem}
+#zoom .heading{margin:.1rem .3rem .65rem}
+#zoom h2{font-size:1rem}
+#zoom img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:.5rem}
+#check p,.note{color:var(--soft)}
+.fileline{justify-content:space-between;gap:1rem;margin:1.2rem 0 .35rem;font-size:.9rem}
+#digest{display:block;font-size:.95rem;background:#f0f6f7;padding:.85rem;user-select:all;border-radius:.55rem;word-break:break-all}
+body{overflow-wrap:anywhere}
+body:has(dialog[open]){overflow:hidden}
+.bar,nav,.heading,.actions,.tablist,.fileline{flex-wrap:wrap}
+.bar{height:auto;min-height:4.875rem;padding-block:.65rem;gap:.5rem}
+.intro,.help-grid>*{min-width:0}
+.preview-tools{flex-direction:column;gap:1.15rem;margin-top:1rem}
+.tablist{justify-content:center}
+#caption{font-size:.86rem;color:#b9dcd9;text-align:center;font-variant-numeric:tabular-nums}
+#features{padding-block:clamp(2.4rem,5vw,4rem);background:linear-gradient(#f2faf9,#fff);border-bottom:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:1.75rem 0 1rem}
+.cards article{background:white;border:1px solid #d6e6e5;padding:clamp(1rem,1.6vw,1.55rem);border-radius:1rem;box-shadow:0 5px 18px #0b413908;transition:border-color .2s,box-shadow .2s,transform .2s}
+.cards .icon{color:var(--teal);background:#e0f7f1;width:2.8rem;height:2.8rem;padding:.6rem;border-radius:.8rem}
+.cards h3{margin:1rem 0 .5rem;font-size:1.08rem}
+.cards p,.protection{font-size:.93rem;color:var(--soft)}
+.protection{font-size:.87rem}
+@media(hover:hover){.cards article:hover{border-color:#78c9bb;box-shadow:0 10px 26px #07413912;transform:translateY(-3px)}}
+.backup{display:inline-block;margin-top:1rem}
+#notice{background:#123f49;border:1px solid #62e6cb55;border-radius:.85rem;padding:.9rem 1rem;margin:1rem auto;max-width:30rem;text-align:left;font-size:.91rem;color:#ddf5f1}
+#notice .close{float:right;margin:-.25rem -.4rem 0 .5rem}
+#notice .close:hover{background:#ffffff1f}
+#verify-now{color:var(--mint);text-decoration:underline;text-underline-offset:.2em}
+.close{flex:none}
+#zoom{max-width:min(95vw,116dvh,80rem)}
+#zoom .heading{gap:.5rem;flex-wrap:nowrap}
+#zoom h2{flex:1}
+.pager{display:flex;align-items:center;gap:.45rem;font-size:.9rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pager button{font:1.7rem/1 Arial;width:2.5rem;height:2.5rem;border-radius:.65rem;background:#edf6f5;color:var(--teal)}
+.pager button:hover{background:#cef1e9}
+.privacy,#result:not(:empty){background:#e5f7ef;color:#096445;border:1px solid #bce6d5;padding:.8rem 1rem;border-radius:.8rem;font-weight:600;font-size:.93rem}
+.privacy{display:flex;gap:.65rem;align-items:center}
+#choose{display:grid;justify-items:center;gap:.4rem;width:100%;padding:1.5rem .7rem;margin:1rem 0;border:2px dashed #89bcb8;border-radius:1rem;color:var(--teal);background:#f6fbfb;transition:background .18s,border-color .18s}
+#choose .icon{width:1.8rem;height:1.8rem}
+#choose>*{pointer-events:none;min-width:0}
+#choose:hover,#choose.dragging{background:#ddfaf3;border-color:var(--teal)}
+#choose.dragging{box-shadow:0 0 0 4px #36ccaa33}
+#result:not(:empty){display:block}
+#result.error{background:#fff1ed;color:#992f1c;border-color:#f4bbae}
+#result.busy{background:#eef6fa;color:#305463;border-color:#c8dfe9}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes reveal{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:none}}
+  #notice:not([hidden]),.fade{animation:reveal .24s ease-out}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.cards article:hover{transform:none}}
+.note{font-size:.9rem}
+@media(max-width:1060px){
+  .wrap{width:90%}.hero-content{grid-template-columns:44% 52%}
+  .grid{gap:1.5rem}.grid article+article{padding-left:1.5rem}
+  .grid article{padding-right:0}.actions{gap:1rem}#download{padding-inline:1.2rem}
+  .description{font-size:1rem}.intro{padding-bottom:0}.tablist{gap:1.2rem}
+}
+@media(max-width:850px){
+  .bar{height:4.3rem}nav{gap:1.5rem}.source{padding-left:1.5rem}
+  .hero-content{grid-template-columns:1fr;gap:2.85rem;padding:3.2rem 0}
+  .intro{text-align:center}.description{margin:1.15rem auto 0;max-width:29rem}
+  .tagline{font-size:1.52rem}.label,.actions,.meta{justify-content:center}
+  .showcase{max-width:39rem;margin:auto}.actions{margin:1.7rem 0 .75rem;gap:1.4rem}
+  .grid{grid-template-columns:1fr;gap:1.65rem}.grid article+article{padding:0;border:none}
+  .grid p{margin-left:3.36rem}.grid h3{margin-bottom:.4rem}
+  .help-grid{grid-template-columns:1fr;gap:1.8rem}
+  .help-grid .aside{max-width:none}.changes,.guide{padding-block:2.8rem}
+}
+@media(max-width:560px){
+  nav{font-size:.89rem;gap:1.1rem}.brand{font-size:1.14rem;gap:.46rem}
+  .source{display:none}.mark{width:1.8rem;height:1.8rem}.bar{height:4rem}
+  .hero-content{padding:2.6rem 0 2.5rem;gap:2.3rem}
+  h1{font-size:clamp(2.83rem,13.3vw,3.8rem)}.tagline{font-size:clamp(1.12rem,5vw,1.42rem)}
+  .description{line-height:1.8;text-align:left;max-width:24rem}
+  .actions{flex-wrap:wrap;gap:1rem}#download{font-size:1rem;padding:0 1.05rem;min-height:3.2rem}
+  .filecheck{font-size:.9rem}.meta{font-size:.84rem;gap:.4rem .5rem}
+  .meta span+span::before{padding-right:.5rem}.preview-tools{margin-top:1.05rem}
+  .tablist{gap:clamp(.55rem,3.3vw,1.4rem)}.tablist button{font-size:.88rem}
+  .screen{border-width:3px;border-radius:.6rem}.grid p{margin-left:0}
+  .enlarge{width:1.8rem;height:1.8rem;right:6px;bottom:6px}
+  .heading{margin-bottom:1.6rem}.changes,.guide{padding-block:2.2rem}
+  .grid h3{font-size:1.1rem}.more{font-size:.89rem}dialog{padding:1.15rem}
+  .foot{gap:.7rem}.versions{gap:.6rem}.versions span{font-size:.85rem}
+}
+@media(max-width:365px){nav{gap:.68rem}.source{display:none}.bar .brand{font-size:1rem}.filecheck{font-size:.87rem}.actions{gap:.8rem}.tablist{gap:.6rem}.tablist button{font-size:.83rem}#download{padding-inline:.85rem}}
+@media(max-width:1060px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.source{display:none}nav{gap:1rem}}
+@media(max-width:560px){
+  .cards{grid-template-columns:1fr;gap:.8rem;margin-top:1.25rem}
+  .cards article{padding:1.15rem}.cards .icon{float:left;width:2.3rem;height:2.3rem;padding:.48rem;margin-right:.7rem}
+  .cards h3{margin:0 0 .65rem;line-height:2.3rem}.cards p{clear:both}
+  .bar{height:auto;justify-content:center;flex-direction:column;gap:.25rem;padding:.75rem 0}
+  nav{justify-content:space-between;width:100%;max-width:21rem;gap:.4rem}
+  nav a,.tablist button,.filecheck{min-height:2.6rem;display:flex;align-items:center}
+  .tablist{width:100%;justify-content:space-between;gap:.25rem}
+  #zoom .heading{flex-wrap:wrap}#zoom h2{flex-basis:100%;font-size:.9rem}
+  .fileline{gap:.4rem}#digest{font-size:.85rem}
+}
+</style>
+</head>
+<body id="top">
+<header class="top">
+  <div class="bar wrap">
+    <a class="brand" href="#top" aria-label="EchemSpan 首页">
+      <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#64ebd0"/>
+        <path d="M5 19h5l4-11 6 20 4-14 3 5h4" stroke="#093842" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>EchemSpan
+    </a>
+    <nav aria-label="网站导航">
+      <a href="#features">特性与安全</a>
+      <a href="#release">版本说明</a>
+      <a href="#help">安装帮助</a>
+      <a class="source" href="https://github.com/hdragon7017-hash/EchemSpan" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true" style="fill:none"><path d="M8 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M14 3h7v7M10 14 21 3"/></svg>GitHub
+      </a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-labelledby="title">
+    <svg class="wave" viewBox="0 0 1440 320" preserveAspectRatio="none" fill="none" stroke="currentColor" aria-hidden="true">
+      <path id="trace" d="M-50 240C165 210 240 295 391 273S507 160 603 169 699 295 795 290 993 209 1133 201 1324 231 1500 120" stroke-opacity=".18" stroke-width="1.6"/>
+      <g stroke-opacity=".1" stroke-width="1">
+        <path d="M-50 265C170 226 238 311 400 287S531 189 610 197 713 322 813 310 998 230 1146 218 1328 246 1500 147"/>
+        <path d="M-50 293C160 245 250 324 412 304S541 216 620 222 720 341 831 329 1015 251 1160 239 1338 265 1500 167"/>
+        <path d="M-50 316C190 269 266 345 425 320S560 240 633 249 740 350 850 345 1031 273 1178 262 1356 286 1500 191"/>
+      </g>
+    </svg>
+    <div class="wrap hero-content">
+      <div class="intro">
+        <div class="label"><b>v0.2.2</b>Windows 桌面版</div>
+        <h1 id="title">EchemSpan</h1>
+        <p class="tagline">电化学数据分析与科研绘图</p>
+        <p class="description">直接导入新威 NDAX、蓝电 CEX 和 CHI 文本。在本机完成 Tafel 拟合、循环与倍率分析，导出 Excel 表格和可编辑的 Origin 工程。</p>
+        <div class="actions">
+          <a id="download" href="v0.2.2/EchemSpan-v0.2.2-Windows-x64.zip" download="EchemSpan-v0.2.2-Windows-x64.zip">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M0 0h9.3v9.3H0zm10.7 0H20v9.3h-9.3zM0 10.7h9.3V20H0zm10.7 0H20V20h-9.3z"/></svg>
+            下载 Windows 版
+          </a>
+          <button class="filecheck" id="verify" aria-haspopup="dialog">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5zM8.5 11.5l2.3 2.3 4.8-5"/></svg>
+            校验安装包
+          </button>
+        </div>
+        <div id="notice" hidden>
+          <button class="close" aria-label="关闭下载提示">×</button>
+          <p role="status">已开始下载 <strong>EchemSpan-v0.2.2-Windows-x64.zip</strong>（3.17 MiB）。完整解压后直接运行 <code>EchemSpan.exe</code>，也可立即点击「<button id="verify-now" aria-haspopup="dialog">校验安装包</button>」确认文件完整。</p>
+        </div>
+        <div class="meta"><span>Windows x64</span><span>ZIP 3.17 MiB</span><span>解压即用</span></div>
+      </div>
+      <figure class="showcase" aria-label="软件界面预览">
+        <button class="screen" id="preview" aria-label="放大查看当前界面" aria-haspopup="dialog">
+          <img id="shot" src="assets/TauriWorkbench.png" alt="工作台中的八个电化学分析入口" width="1200" height="810" fetchpriority="high">
+          <span class="enlarge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M4 15v5h5m6 0h5v-5"/></svg></span>
+        </button>
+        <figcaption class="preview-tools">
+          <div class="tablist" role="group" aria-label="切换软件截图">
+            <button data-file="TauriWorkbench" data-alt="工作台中的八个电化学分析入口" aria-pressed="true">工作台</button>
+            <button data-file="TauriAnalysis" data-alt="合成样品的 Tafel 拟合结果与双支路曲线" aria-pressed="false">Tafel 拟合</button>
+            <button data-file="PlotSettings" data-alt="绘图设置中的坐标范围、字体和线条颜色" aria-pressed="false">绘图设置</button>
+            <button data-file="AnalysisDark" data-alt="深色模式下的合成样品 Tafel 拟合" aria-pressed="false">深色模式</button>
+          </div>
+          <p id="caption" aria-live="polite">1 / 4 · 工作台中的八个电化学分析入口</p>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+  <section id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title">本地离线 · 实验数据零上传</h2>
+      <div class="cards">
+        <article>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8m-4-4v4M6 10h3l2-4 2 8 2-4h3"/></svg>
+          <h3>100% 本地离线计算</h3>
+          <p>新威 NDAX、蓝电 CEX 和 CHI 文本均在本机解析和计算。离线分析不上传实验数据。</p>
+        </article>
+        <article>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 12l3 3 5-6"/></svg>
+          <h3>数字签名 + SHA-256</h3>
+          <p>本站构建时验证更新清单的发布者 ECDSA 签名，再核对安装包的 SHA-256。任一校验失败即停止构建。</p>
+        </article>
+        <article>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16l4-6 4 3 7-10m-6 0h6v6"/></svg>
+          <h3>科研图表一键直出</h3>
+          <p>完成 Tafel 拟合、循环与倍率分析后，可直接导出 Excel。装有 Origin 时，还可生成可编辑的 OPJU 工程。</p>
+        </article>
+        <article>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></svg>
+          <h3>直连更新与实时进度</h3>
+          <p>v0.2.2 可一键检查 GitHub 更新。支持备用源的版本还可显示实时下载进度，连接失败时自动切换来源。</p>
+        </article>
+      </div>
+      <p class="protection">更新保护 · 支持备用源的版本会拒绝校验不符的安装包，替换程序失败时自动尝试回滚。</p>
+    </div>
+  </section>
+  <section class="changes wrap" id="release" data-notes="v0.2.2">
+    <div class="heading">
+      <div class="versions"><h2>本次更新</h2><span>v0.2.2</span></div>
+      <a class="more" href="#upgrade">如何升级</a>
+    </div>
+    <div class="grid">
+      <article>
+        <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg>新威文件兼容</h3>
+        <p>支持直接读取新威 NDC 5 单表格式的 NDAX 文件，无需先转成 Excel。</p>
+      </article>
+      <article>
+        <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h18M6 15c3 0 3-6 6-6s4 2 6-4M6 18c4 0 5-4 8-4s4 1 7-4"/></svg>全电池绘图</h3>
+        <p>长循环图的库仑效率轴改用英文全称，刻度朝外。Origin 图页和图层沿用本机默认尺寸。</p>
+      </article>
+      <article>
+        <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.2 8.2 0 0 0-14.3-3L3 10m0-6v6h6m-5 4a8.2 8.2 0 0 0 14.3 3l2.7-3m0 6v-6h-6"/></svg>更新连接优化</h3>
+        <p>读取 Windows 代理设置，遇到短暂网络故障时自动重试，并分别提示版本查询和下载失败。</p>
+      </article>
+    </div>
+  </section>
+  <section class="guide" id="help">
+    <div class="wrap help-grid">
+      <div><h2>安装与使用</h2><p class="aside">适用于 64 位 Windows，非商业科研免费使用。</p>
+        <a class="more backup" href="https://github.com/hdragon7017-hash/EchemSpan/releases/tag/v0.2.2" target="_blank" rel="noopener noreferrer">GitHub Releases 备用下载 ↗</a>
+      </div>
+      <div class="qa">
+        <details open>
+          <summary>第一次使用，如何启动？</summary>
+          <ol>
+            <li>下载 ZIP，将压缩包完整解压到固定文件夹。</li>
+            <li>保留同目录下的 <code>WebView2Loader.dll</code>，双击 <code>EchemSpan.exe</code>。</li>
+            <li>从工作台选择分析方法，再导入数据。也可以把数据文件夹直接拖到首页。</li>
+          </ol>
+        </details>
+        <details id="upgrade">
+          <summary>已经安装过，如何更新？</summary>
+          <p>先保存项目。在线升级时，打开首页左下角的「软件更新」，依次选择「检查更新」和「下载并重启」。</p>
+          <p>已发布的 v0.2.2 及更早版本仅从 GitHub 查询更新。如果无法连接，关闭程序和关联的 MCP 服务，将新版 ZIP 完整解压，用其中的 <code>EchemSpan.exe</code> 和 <code>WebView2Loader.dll</code> 替换原目录中的同名文件。保留项目和实验数据。</p>
+        </details>
+        <details>
+          <summary>需要安装 Python 或 Origin 吗？</summary>
+          <p>日常分析、Excel 导出和图片导出无需 Python 或 Origin。程序需要 WebView2 运行时。要生成可编辑的 OPJU 工程，请在本机安装可正常使用的 Origin，并确保 Windows PowerShell 可用。</p>
+        </details>
+        <details>
+          <summary>分析数据需要联网吗？</summary>
+          <p>常规分析和绘图在本机完成。检查更新只请求版本信息，下载时获取软件包。如连接云端 AI 客户端，路径、参数和结果摘要可能会发送给所选服务。界面预览使用合成样品。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="wrap foot">
+  <span><strong>EchemSpan</strong> 非商业科研免费，商用需授权</span>
+  <a href="#top">返回顶部</a>
+</footer>
+<dialog id="zoom" aria-labelledby="zoom-title">
+  <div class="heading"><h2 id="zoom-title" aria-live="polite">软件界面</h2>
+    <div class="pager"><button id="prev" aria-label="上一张">‹</button><span id="page"></span><button id="next" aria-label="下一张">›</button></div><button class="close" aria-label="关闭预览">×</button></div>
+  <img id="large" alt="">
+</dialog>
+<dialog id="check" aria-labelledby="check-title">
+  <div class="heading"><h2 id="check-title">校验 v0.2.2 安装包</h2><button class="close" aria-label="关闭校验">×</button></div>
+  <div class="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg>文件仅在浏览器本机内存中计算 SHA-256，绝不上传服务器。</div>
+  <input id="file" type="file" accept=".zip,application/zip" hidden>
+  <button id="choose">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V3h16v5M12 5v11m-4-4 4 4 4-4M3 13v8h18v-8"/></svg>
+    <strong>选择 ZIP 文件，或拖到这里</strong>
+    <span class="note">EchemSpan-v0.2.2-Windows-x64.zip · 3.17 MiB</span>
+  </button>
+  <output id="result" aria-live="polite"></output>
+  <div class="fileline"><strong>官方 SHA-256</strong><button class="more" id="copy">复制校验值</button></div>
+  <code id="digest">9b279612d471512a87635f8592593ff33265ff6528fbbb223eacdc82728661fb</code>
+</dialog>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const tabs=document.querySelectorAll('.tablist button');
+const zoom=byId('zoom');
+let current=0;
+function selectShot(index){
+  current=(index+tabs.length)%tabs.length;
+  const tab=tabs[current],page=(current+1)+' / '+tabs.length;
+  for(const other of tabs)other.setAttribute('aria-pressed',String(tab===other));
+  for(const img of [byId('shot'),byId('large')]){
+    img.classList.remove('fade');
+    img.onload=()=>img.classList.add('fade');
+    img.src='assets/'+tab.dataset.file+'.png';
+    img.alt=tab.dataset.alt;
+  }
+  byId('caption').textContent=page+' · '+tab.dataset.alt;
+  byId('zoom-title').textContent=tab.dataset.alt;
+  byId('page').textContent=page;
+}
+tabs.forEach((tab,i)=>tab.onclick=()=>selectShot(i));
+byId('preview').onclick=()=>{
+  if(!byId('large').src)selectShot(current);
+  zoom.showModal();
+};
+byId('prev').onclick=()=>selectShot(current-1);
+byId('next').onclick=()=>selectShot(current+1);
+zoom.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();
+    selectShot(current+(e.key==='ArrowLeft'?-1:1));
+  }
+};
+byId('download').onclick=()=>{byId('notice').hidden=false;};
+document.querySelector('#notice .close').onclick=()=>{
+  byId('notice').hidden=true;
+  byId('download').focus();
+};
+for(const dialog of document.querySelectorAll('dialog')){
+  dialog.querySelector('.close').onclick=()=>dialog.close();
+  dialog.onclick=e=>{
+    const r=dialog.getBoundingClientRect();
+    if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
+  };
+}
+const showUpgrade=()=>{if(location.hash==='#upgrade')byId('upgrade').open=true;};
+window.addEventListener('hashchange',showUpgrade);
+document.querySelector('a[href="#upgrade"]').onclick=()=>{byId('upgrade').open=true;};
+showUpgrade();
+const output=byId('result'),input=byId('file'),expected=byId('digest').textContent;
+let requestId=0;
+byId('verify-now').onclick=byId('verify').onclick=()=>{
+  requestId++;
+  byId('choose').classList.remove('dragging');
+  output.textContent='';
+  byId('copy').textContent='复制校验值';
+  byId('check').showModal();
+};
+byId('copy').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText(expected);
+    byId('copy').textContent='已复制';
+  }catch{
+    const selection=window.getSelection();
+    selection.selectAllChildren(byId('digest'));
+    byId('copy').textContent='已选中，请手动复制';
+  }
+};
+byId('choose').onclick=()=>{input.value='';input.click();};
+const zone=byId('choose');
+input.onchange=()=>{if(input.files.length)verifyFiles(input.files);};
+zone.ondragenter=zone.ondragover=e=>{
+  e.preventDefault();
+  zone.classList.add('dragging');
+};
+zone.ondragleave=()=>zone.classList.remove('dragging');
+zone.ondrop=e=>{
+  e.preventDefault();
+  zone.classList.remove('dragging');
+  verifyFiles(e.dataTransfer.files);
+};
+for(const event of ['dragover','drop']){
+  byId('check').addEventListener(event,e=>e.preventDefault());
+}
+async function verifyFiles(files){
+  const id=++requestId;
+  function report(message,state='error'){
+    if(id!==requestId)return;
+    output.className=state;
+    output.textContent=message;
+  }
+  if(files.length!==1)return report('请一次拖入一个 ZIP 文件。');
+  const file=files[0];
+  if(file.size!==3328160)return report('文件大小不符，请勿运行。请重新下载原始 ZIP。');
+  if(!window.crypto?.subtle)return report('此浏览器无法校验，请在 PowerShell 中使用 Get-FileHash 比对官方摘要。');
+  report('正在本机计算 SHA-256…','busy');
+  try{
+    const bytes=await window.crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+    const actual=Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
+    if(actual===expected)report('校验通过，文件大小和 SHA-256 均与 v0.2.2 正式版一致。','success');
+    else report('SHA-256 不符，请勿运行该文件。请重新下载原始 ZIP。');
+  }catch{report('读取失败，请重新选择下载的 ZIP 文件。');}
+}
+</script>
+</body>
+</html>
